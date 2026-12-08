@@ -40,12 +40,14 @@ class TestTalentArenasAndInbox(unittest.TestCase):
         self.assertNotIn('Principal Briefing & Laptop Grant Proposal', html)
         self.assertIn('Briefing & Laptop Grant Proposal', html)
 
-    def test_games_hub_seventeen_domains(self):
-        """Verify Games Hub displays all 17 domains including Spatial 3D Rotation, ChronoLogix, NeuroBeat, Daily Triad, and Battle Royale."""
+    def test_games_hub_twenty_one_domains(self):
+        """Verify Games Hub displays all 21 domains including Drawing Studio, NeuroFocus, LogicGate, CipherQuest, Spatial 3D, ChronoLogix, NeuroBeat."""
+        with self.client.session_transaction() as sess:
+            sess['_user_id'] = str(self.uid)
         resp = self.client.get('/games')
         self.assertEqual(resp.status_code, 200)
         html = resp.data.decode('utf-8')
-        self.assertIn('17 standardized cognitive & academic domains', html)
+        self.assertIn('21 standardized cognitive &amp; academic domains', html)
         self.assertIn('/olympiad', html)
         self.assertIn('/code_sprint', html)
         self.assertIn('/spelling_bee', html)
@@ -55,6 +57,10 @@ class TestTalentArenasAndInbox(unittest.TestCase):
         self.assertIn('/spatial_rotation', html)
         self.assertIn('/chronologix', html)
         self.assertIn('/neurobeat', html)
+        self.assertIn('/drawing', html)
+        self.assertIn('/neurofocus', html)
+        self.assertIn('/logic_gate', html)
+        self.assertIn('/cipher_quest', html)
         self.assertIn('/daily_triad', html)
         self.assertIn('/battle_royale', html)
 
@@ -261,15 +267,15 @@ class TestTalentArenasAndInbox(unittest.TestCase):
         self.assertIn('GeoQuest', html)
         self.assertIn('Grammar Scalpel', html)
 
-    def test_principal_briefing_inter_house_and_seventeen_arenas(self):
-        """Verify Principal Briefing presents 17 arenas and Good Shepherd House Championship."""
+    def test_principal_briefing_inter_house_and_twenty_one_arenas(self):
+        """Verify Principal Briefing presents 21 arenas and Good Shepherd House Championship."""
         with self.client.session_transaction() as sess:
             sess['principal_unlocked'] = True
 
         resp = self.client.get('/principal')
         self.assertEqual(resp.status_code, 200)
         html = resp.data.decode('utf-8')
-        self.assertIn('17 Arenas', html)
+        self.assertIn('21 Arenas', html)
         self.assertIn('Inter-House Cognitive & Academic Championship', html)
         self.assertIn('St. Michael House', html)
 
@@ -405,5 +411,110 @@ class TestTalentArenasAndInbox(unittest.TestCase):
         self.assertEqual(data.get('arena'), 'geo_quest')
         self.assertIsInstance(data.get('leaders'), list)
         self.assertGreaterEqual(len(data.get('leaders')), 1)
+
+    def test_drawing_cognitive_area_artwork_and_showcase(self):
+        """Verify Arena 18 NeuroCanvas loads, saves PNG artwork, serves artwork PNG, and publishes visual art to Showcase."""
+        import base64
+        with self.client.session_transaction() as sess:
+            sess['_user_id'] = str(self.uid)
+
+        resp = self.client.get('/drawing')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b'NeuroCanvas Cognitive Drawing Area', resp.data)
+
+        # Minimal valid 1x1 PNG data URI
+        tiny_png = base64.b64encode(
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde'
+            b'\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82'
+        ).decode('ascii')
+        sub_resp = self.client.post('/api/drawing/submit', json={
+            'mode': 'trace',
+            'title': 'Golden Mandala Calibration',
+            'score': 92,
+            'accuracy': 93.4,
+            'coverage': 91.0,
+            'steadiness': 89.5,
+            'duration_ms': 14200,
+            'image_data': f'data:image/png;base64,{tiny_png}'
+        })
+        self.assertEqual(sub_resp.status_code, 200)
+        data = sub_resp.get_json()
+        self.assertEqual(data.get('status'), 'ok')
+        self.assertEqual(data.get('score'), 92)
+        self.assertEqual(data.get('tier'), 'legendary')
+        self.assertTrue(data.get('artwork_url', '').startswith('/api/drawing/artwork/'))
+
+        # Verify artwork PNG serves cleanly
+        art_resp = self.client.get(data['artwork_url'])
+        self.assertEqual(art_resp.status_code, 200)
+        self.assertEqual(art_resp.mimetype, 'image/png')
+        self.assertTrue(art_resp.data.startswith(b'\x89PNG'))
+
+        # Publish to Showcase and verify visual_art filter
+        pub_resp = self.client.post('/showcase/post', json={
+            'history_id': data['history_id'],
+            'content': 'Trace precision artwork!'
+        })
+        self.assertEqual(pub_resp.status_code, 200)
+        self.assertTrue(pub_resp.get_json().get('success'))
+
+        feed_resp = self.client.get('/showcase?filter=visual_art')
+        self.assertEqual(feed_resp.status_code, 200)
+        self.assertIn(b'Golden Mandala Calibration', feed_resp.data)
+
+    def test_neurofocus_logic_gate_and_cipher_quest(self):
+        """Verify Arenas 19-21 (NeuroFocus, LogicGate, CipherQuest) and new procedural APIs."""
+        with self.client.session_transaction() as sess:
+            sess['_user_id'] = str(self.uid)
+
+        # Arena 19: NeuroFocus
+        nf_page = self.client.get('/neurofocus')
+        self.assertEqual(nf_page.status_code, 200)
+        self.assertIn(b'NeuroFocus Executive Attention', nf_page.data)
+        nf_sub = self.client.post('/api/neurofocus/submit', json={'score': 11, 'total': 12, 'avg_ms': 620})
+        self.assertEqual(nf_sub.status_code, 200)
+        self.assertEqual(nf_sub.get_json().get('tier'), 'legendary')
+
+        # Arena 20: LogicGate
+        lg_page = self.client.get('/logic_gate')
+        self.assertEqual(lg_page.status_code, 200)
+        self.assertIn(b'LogicGate Boolean Circuit Lab', lg_page.data)
+        lg_sub = self.client.post('/api/logic_gate/submit', json={'score': 8, 'total': 8})
+        self.assertEqual(lg_sub.status_code, 200)
+        self.assertEqual(lg_sub.get_json().get('tier'), 'legendary')
+
+        # Arena 21: CipherQuest
+        cq_page = self.client.get('/cipher_quest')
+        self.assertEqual(cq_page.status_code, 200)
+        self.assertIn(b'CipherQuest Cryptanalysis', cq_page.data)
+        cq_sub = self.client.post('/api/cipher_quest/submit', json={'score': 7, 'total': 8})
+        self.assertEqual(cq_sub.status_code, 200)
+        self.assertEqual(cq_sub.get_json().get('tier'), 'legendary')
+
+        # Procedural Logic & Cipher APIs
+        l_proc = self.client.get('/api/procedural/logic?count=3&tier=2')
+        self.assertEqual(l_proc.status_code, 200)
+        self.assertEqual(len(l_proc.get_json().get('questions', [])), 3)
+
+        c_proc = self.client.get('/api/procedural/cipher?count=4&tier=1')
+        self.assertEqual(c_proc.status_code, 200)
+        self.assertEqual(len(c_proc.get_json().get('questions', [])), 4)
+
+    def test_pwa_icons_and_unified_audio_assets(self):
+        """Verify generated PWA icons, clean analytics page, and unified sound.js assets."""
+        for path in ['/static/icon.png', '/static/icon-192.png', '/static/icon-512.png', '/static/og-image.png']:
+            r = self.client.get(path)
+            self.assertEqual(r.status_code, 200, f'Missing asset {path}')
+            self.assertTrue(r.data.startswith(b'\x89PNG'))
+
+        s_resp = self.client.get('/static/sound.js')
+        self.assertEqual(s_resp.status_code, 200)
+        self.assertNotIn(b'const LuminaAudio', s_resp.data)
+        self.assertIn(b'window.LuminaAudio', s_resp.data)
+
+        an_resp = self.client.get('/analytics')
+        self.assertEqual(an_resp.status_code, 200)
+        self.assertIn(b'Specialized Multi-Talent Spectrum', an_resp.data)
+        self.assertNotIn(b'onclick="quickShareShowcase("', an_resp.data)
 
 

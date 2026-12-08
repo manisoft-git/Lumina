@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lumina_bg">#090d16</color>
+    <color name="lumina_surface">#0f172a</color>
+    <color name="lumina_primary">#38bdf8</color>
+    <color name="lumina_accent">#10b981</color>
+    <color name="lumina_purple">#a855f7</color>
+    <color name="lumina_text">#f8fafc</color>
+    <color name="lumina_muted">#94a3b8</color>
+</resources>

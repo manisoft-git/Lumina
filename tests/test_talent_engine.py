@@ -39,10 +39,29 @@ class TestTalentEngine(unittest.TestCase):
         self.assertGreaterEqual(profile["lti"], 200)
         self.assertLessEqual(profile["lti"], 1000)
         self.assertEqual(len(profile["domains"]), 7)
+        self.assertIn("specialized_talents", profile)
+        self.assertGreaterEqual(len(profile["specialized_talents"]), 8)
         self.assertIn("title", profile["archetype"])
         self.assertGreater(len(profile["archetype"]["careers"]), 0)
         self.assertGreater(len(profile["adaptive_drills"]), 0)
         self.assertTrue(len(profile["dossier_hash"]) >= 12)
+
+    def test_visuospatial_creator_archetype_from_drawing(self):
+        """A student excelling in NeuroCanvas drawing & spatial rotation should receive elevated specialized scores."""
+        import uuid
+        rand_id = uuid.uuid4().hex[:8]
+        uname = f"artist_{rand_id}"
+        uid = User.create(uname, "Visual Maestro", f"{uname}@example.com", "password123")
+        db_execute(
+            "INSERT INTO drawing_submissions (user_id, mode, title, accuracy, coverage, steadiness, score, duration_ms) VALUES (?, 'trace', 'Mandala', 94.0, 95.0, 91.0, 93, 12000)",
+            (uid,)
+        )
+        profile = compute_cognitive_profile(uid)
+        self.assertIsNotNone(profile)
+        draw_spec = next((s for s in profile["specialized_talents"] if s["id"] == "drawing"), None)
+        self.assertIsNotNone(draw_spec)
+        self.assertGreaterEqual(draw_spec["score"], 90.0)
+        self.assertEqual(profile["archetype"]["title"], "Visuospatial Creator")
 
     def test_high_performer_archetype(self):
         """A student with high math and pattern scores should be recognized as an Algorithmic Architect."""

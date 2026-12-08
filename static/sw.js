@@ -1,16 +1,24 @@
-// Lumina v5.2 Service Worker — Zero-Cloud Offline Resilience
-const CACHE_NAME = 'lumina-v5.2-cache';
+// Lumina v6.0 Service Worker — Zero-Cloud Offline Resilience
+const CACHE_NAME = 'lumina-v6.0-cache';
 const OFFLINE_URLS = [
     '/',
     '/games',
+    '/drawing',
+    '/neurofocus',
+    '/logic_gate',
+    '/cipher_quest',
     '/competitions',
     '/offline-hub',
     '/static/style.css',
-    '/static/theme.css',
-    '/static/audio.js',
+    '/static/script.js',
+    '/static/sound.js',
+    '/static/sound_fx.js',
     '/static/socket.io.min.js',
     '/static/chart.umd.min.js',
-    '/static/qrcode.min.js'
+    '/static/qrcode.min.js',
+    '/static/icon.png',
+    '/static/icon-192.png',
+    '/static/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,9 +40,8 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    // Stale-while-revalidate for static assets, network-first for HTML
     if (event.request.method !== 'GET') return;
-    
+
     if (event.request.url.includes('/static/')) {
         event.respondWith(
             caches.match(event.request).then((cached) => {

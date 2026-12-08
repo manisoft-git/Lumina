@@ -15,9 +15,10 @@ from flask import render_template, request, redirect, url_for, flash, jsonify, R
 from flask_login import login_required, current_user, login_user, logout_user
 from werkzeug.security import generate_password_hash
 
-from db import db_execute, db_fetchall, db_fetchone
+import base64
+from db import db_execute, db_fetchall, db_fetchone, db_execute_returning_id
 from models import User, update_elo, check_badges, award_xp, check_streak, BADGES, record_activity, sync_all_student_history, get_inter_house_standings
-from talent_engine import compute_cognitive_profile, compute_institutional_profile
+from talent_engine import compute_cognitive_profile, compute_institutional_profile, invalidate_profile_cache
 from anti_cheat import AntiCheatEngine
 
 def teacher_required(f):
@@ -1633,7 +1634,7 @@ def register_routes(app):
             return redirect(url_for("showcase_feed"))
 
         history_row = db_fetchone(
-            "SELECT id, arena_type, title, description, metric_value, metric_unit, score_points, tier, is_posted FROM student_activity_history WHERE id=? AND user_id=?",
+            "SELECT id, arena_type, title, description, metric_value, metric_unit, score_points, tier, is_posted, source_ref FROM student_activity_history WHERE id=? AND user_id=?",
             (history_id, current_user.id)
         )
         if not history_row:
@@ -1667,6 +1668,7 @@ def register_routes(app):
             "chess": "chess_win",
             "checkers": "chess_win",
             "badge": "certificate",
+            "drawing": "visual_art",
             "math": "cognitive_talent",
             "memory": "cognitive_talent",
             "reaction": "cognitive_talent",
@@ -1676,28 +1678,44 @@ def register_routes(app):
             "code": "cognitive_talent",
             "spelling": "cognitive_talent",
             "sudoku": "cognitive_talent",
+            "geo_quest": "cognitive_talent",
+            "grammar_scalpel": "cognitive_talent",
+            "spatial_rotation": "cognitive_talent",
+            "chronologix": "cognitive_talent",
+            "neurobeat": "cognitive_talent",
+            "neurofocus": "cognitive_talent",
+            "logic_gate": "cognitive_talent",
+            "cipher_quest": "cognitive_talent",
             "relay": "cognitive_talent"
         }
         achievement_type = cat_map.get(history_row[1], "cognitive_talent")
         rank_score = int(history_row[6] or 100)
+
+        source_ref = history_row[9] if len(history_row) > 9 else None
+        if not media_url and achievement_type == "visual_art" and source_ref and str(source_ref).startswith("drawing:"):
+            try:
+                art_id = int(str(source_ref).split(":", 1)[1])
+                media_url = f"/api/drawing/artwork/{art_id}.png"
+            except Exception:
+                pass
 
         if not media_url:
             defaults = {
                 "typing_record": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80",
                 "cognitive_talent": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=80",
                 "chess_win": "https://images.unsplash.com/photo-1529699211952-734e80c4d42b?w=800&q=80",
-                "certificate": "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=800&q=80"
+                "certificate": "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=800&q=80",
+                "visual_art": "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=800&q=80"
             }
             media_url = defaults.get(achievement_type, "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80")
 
         db_execute("UPDATE student_activity_history SET is_posted = 1 WHERE id=?", (history_id,))
 
-        cur = db_execute(
+        post_id = db_execute_returning_id(
             """INSERT INTO showcase_posts (student_id, title, content, media_type, media_url, achievement_type, stat_highlight, likes_count, achievement_rank_score, verified_history_id)
                VALUES (?, ?, ?, 'image', ?, ?, ?, 0, ?, ?)""",
             (current_user.id, title, content, media_url, achievement_type, stat_highlight, rank_score, history_id)
         )
-        post_id = cur.lastrowid
         if request.is_json:
             return jsonify({"success": True, "post_id": post_id, "message": "Achievement posted to showcase!"})
         flash("🎉 Milestone posted to Parent & Community Showcase!", "success")
@@ -2399,6 +2417,173 @@ def register_routes(app):
             "history_id": hist_id
         })
 
+    @app.route("/drawing")
+    @app.route("/drawing_studio")
+    def drawing_studio_arena():
+        """Arena 18: NeuroCanvas Visuomotor Drawing & Spatial Creation Area"""
+        return render_template("drawing_studio.html")
+
+    @app.route("/api/drawing/submit", methods=["POST"])
+    @login_required
+    def api_drawing_submit():
+        data = request.get_json() or {}
+        mode = str(data.get("mode", "trace"))[:24]
+        title = str(data.get("title", "NeuroCanvas Studio Creation"))[:100].strip() or "NeuroCanvas Creation"
+        score = max(0, min(100, int(data.get("score", 0))))
+        accuracy = max(0.0, min(100.0, float(data.get("accuracy", 0.0))))
+        coverage = max(0.0, min(100.0, float(data.get("coverage", 0.0))))
+        steadiness = max(0.0, min(100.0, float(data.get("steadiness", 0.0))))
+        duration_ms = max(0, int(data.get("duration_ms", 0)))
+
+        raw_img = str(data.get("image_data", "") or "")
+        safe_img = raw_img if (raw_img.startswith("data:image/png;base64,") and len(raw_img) <= 650000) else ""
+
+        art_id = db_execute_returning_id(
+            """INSERT INTO drawing_submissions
+               (user_id, mode, title, accuracy, coverage, steadiness, score, duration_ms, image_data)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (current_user.id, mode, title, accuracy, coverage, steadiness, score, duration_ms, safe_img)
+        )
+        xp = max(30, int(round(score * 1.6)))
+        tier = "legendary" if score >= 90 else ("gold" if score >= 75 else "silver")
+        artwork_url = f"/api/drawing/artwork/{art_id}.png" if (art_id and safe_img) else ""
+
+        hist_id = record_activity(
+            user_id=current_user.id,
+            arena_type="drawing",
+            title=title,
+            description=f"NeuroCanvas ({mode} mode): {round(accuracy, 1)}% precision & {round(steadiness, 1)}% motor steadiness.",
+            metric_value=f"{score}/100 ({round(accuracy, 1)}%)",
+            metric_unit="Drawing",
+            score_points=max(50, score * 5),
+            tier=tier,
+            source_ref=f"drawing:{art_id}" if art_id else None
+        )
+        award_xp(current_user.id, xp)
+        check_badges(current_user.id)
+        invalidate_profile_cache(current_user.id)
+        return jsonify({
+            "status": "ok",
+            "art_id": art_id,
+            "artwork_url": artwork_url,
+            "score": score,
+            "accuracy": accuracy,
+            "steadiness": steadiness,
+            "xp_earned": xp,
+            "tier": tier,
+            "history_id": hist_id
+        })
+
+    @app.route("/api/drawing/artwork/<int:art_id>.png")
+    def api_drawing_artwork_png(art_id):
+        row = db_fetchone("SELECT image_data FROM drawing_submissions WHERE id=?", (art_id,))
+        if not row or not row[0]:
+            return jsonify({"error": "Artwork not found"}), 404
+        raw = row[0]
+        if "," in raw:
+            raw = raw.split(",", 1)[1]
+        try:
+            png_bytes = base64.b64decode(raw)
+        except Exception:
+            return jsonify({"error": "Invalid artwork encoding"}), 400
+        resp = make_response(png_bytes)
+        resp.headers["Content-Type"] = "image/png"
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.route("/neurofocus")
+    def neurofocus_arena():
+        """Arena 19: Stroop Interference & Executive Attention Control"""
+        return render_template("neurofocus.html")
+
+    @app.route("/api/neurofocus/submit", methods=["POST"])
+    @login_required
+    def api_neurofocus_submit():
+        data = request.get_json() or {}
+        score = max(0, int(data.get("score", 0)))
+        total = max(1, int(data.get("total", 12)))
+        avg_ms = max(100, int(data.get("avg_ms", 800)))
+        acc = round((score / total) * 100, 1)
+        speed_bonus = max(0, min(150, int((1500 - avg_ms) / 10)))
+        pts = score * 40 + speed_bonus
+        xp = score * 15 + (40 if score >= 10 else 0)
+        tier = "legendary" if score >= 11 and avg_ms < 1000 else ("gold" if score >= 9 else "silver")
+
+        hist_id = record_activity(
+            user_id=current_user.id,
+            arena_type="neurofocus",
+            title=f"NeuroFocus Executive Control: {score}/{total}",
+            description=f"Stroop, Flanker & Task-Switch inhibition at {avg_ms}ms mean latency ({acc}%).",
+            metric_value=f"{score}/{total} ({avg_ms}ms)",
+            metric_unit="Executive",
+            score_points=pts,
+            tier=tier
+        )
+        award_xp(current_user.id, xp)
+        check_badges(current_user.id)
+        invalidate_profile_cache(current_user.id)
+        return jsonify({"status": "ok", "score": score, "total": total, "avg_ms": avg_ms, "xp_earned": xp, "tier": tier, "history_id": hist_id})
+
+    @app.route("/logic_gate")
+    def logic_gate_arena():
+        """Arena 20: Boolean Circuits & Digital Logic Lab"""
+        return render_template("logic_gate.html")
+
+    @app.route("/api/logic_gate/submit", methods=["POST"])
+    @login_required
+    def api_logic_gate_submit():
+        data = request.get_json() or {}
+        score = max(0, int(data.get("score", 0)))
+        total = max(1, int(data.get("total", 8)))
+        acc = round((score / total) * 100, 1)
+        xp = score * 20
+        tier = "legendary" if score >= 7 else ("gold" if score >= 5 else "silver")
+
+        hist_id = record_activity(
+            user_id=current_user.id,
+            arena_type="logic_gate",
+            title=f"LogicGate Circuit Architect: {score}/{total}",
+            description=f"Boolean gate signal synthesis across AND/OR/XOR/NAND circuits ({acc}%).",
+            metric_value=f"{score}/{total} ({acc}%)",
+            metric_unit="Boolean",
+            score_points=score * 60,
+            tier=tier
+        )
+        award_xp(current_user.id, xp)
+        check_badges(current_user.id)
+        invalidate_profile_cache(current_user.id)
+        return jsonify({"status": "ok", "score": score, "total": total, "xp_earned": xp, "tier": tier, "history_id": hist_id})
+
+    @app.route("/cipher_quest")
+    def cipher_quest_arena():
+        """Arena 21: Cryptography & Pattern Decryption"""
+        return render_template("cipher_quest.html")
+
+    @app.route("/api/cipher_quest/submit", methods=["POST"])
+    @login_required
+    def api_cipher_quest_submit():
+        data = request.get_json() or {}
+        score = max(0, int(data.get("score", 0)))
+        total = max(1, int(data.get("total", 8)))
+        acc = round((score / total) * 100, 1)
+        xp = score * 20
+        tier = "legendary" if score >= 7 else ("gold" if score >= 5 else "silver")
+
+        hist_id = record_activity(
+            user_id=current_user.id,
+            arena_type="cipher_quest",
+            title=f"CipherQuest Cryptanalyst: {score}/{total}",
+            description=f"Decrypted Caesar, Atbash, A1Z26, and binary encodings ({acc}%).",
+            metric_value=f"{score}/{total} ({acc}%)",
+            metric_unit="Cipher",
+            score_points=score * 60,
+            tier=tier
+        )
+        award_xp(current_user.id, xp)
+        check_badges(current_user.id)
+        invalidate_profile_cache(current_user.id)
+        return jsonify({"status": "ok", "score": score, "total": total, "xp_earned": xp, "tier": tier, "history_id": hist_id})
+
     @app.route("/api/arena/<arena_type>/leaderboard")
     def api_arena_leaderboard(arena_type):
         """Returns the top 5 high scores for a specific arena across the campus cohort."""
@@ -2433,10 +2618,14 @@ def register_routes(app):
     @app.route("/api/daily_triad/today")
     @login_required
     def api_daily_triad_today():
-        from procedural_generator import generate_procedural_math, generate_procedural_code, generate_procedural_pattern
+        from procedural_generator import (
+            generate_procedural_math, generate_procedural_code,
+            generate_procedural_pattern, generate_procedural_logic,
+            generate_procedural_cipher
+        )
         q1 = generate_procedural_math(tier=1)
-        q2 = generate_procedural_pattern(tier=1)
-        q3 = generate_procedural_code(tier=1)
+        q2 = random.choice([generate_procedural_pattern, generate_procedural_logic])(tier=1)
+        q3 = random.choice([generate_procedural_code, generate_procedural_cipher])(tier=1)
         return jsonify({
             "status": "ok",
             "date": datetime.utcnow().strftime("%Y-%m-%d"),
@@ -2508,6 +2697,22 @@ def register_routes(app):
         questions = [generate_procedural_pattern(tier) for _ in range(count)]
         return jsonify({"status": "ok", "questions": questions if count > 1 else questions[0]})
 
+    @app.route("/api/procedural/logic")
+    def api_procedural_logic():
+        from procedural_generator import generate_procedural_logic
+        tier = request.args.get("tier", 1, type=int)
+        count = min(30, max(1, request.args.get("count", 1, type=int)))
+        questions = [generate_procedural_logic(tier) for _ in range(count)]
+        return jsonify({"status": "ok", "questions": questions if count > 1 else questions[0]})
+
+    @app.route("/api/procedural/cipher")
+    def api_procedural_cipher():
+        from procedural_generator import generate_procedural_cipher
+        tier = request.args.get("tier", 1, type=int)
+        count = min(30, max(1, request.args.get("count", 1, type=int)))
+        questions = [generate_procedural_cipher(tier) for _ in range(count)]
+        return jsonify({"status": "ok", "questions": questions if count > 1 else questions[0]})
+
     @app.route("/manifest.json")
     def manifest_json():
         return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
@@ -2531,7 +2736,7 @@ def register_routes(app):
         return jsonify({
             "status": "operational",
             "platform": "Lumina v5.2",
-            "features": ["typing", "chess", "checkers", "math", "memory", "reaction", "pattern", "word", "tournaments", "olympiad", "code_sprint", "spelling_bee", "sudoku", "geo_quest", "grammar_scalpel", "spatial_rotation", "chronologix", "daily_triad", "battle_royale"],
+            "features": ["typing", "chess", "checkers", "math", "memory", "reaction", "pattern", "word", "tournaments", "olympiad", "code_sprint", "spelling_bee", "sudoku", "geo_quest", "grammar_scalpel", "spatial_rotation", "chronologix", "neurobeat", "drawing", "neurofocus", "logic_gate", "cipher_quest", "daily_triad", "battle_royale"],
             "websocket": True,
             "timestamp": datetime.utcnow().isoformat()
         })

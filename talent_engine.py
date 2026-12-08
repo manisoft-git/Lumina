@@ -81,6 +81,28 @@ COGNITIVE_ARCHETYPES = {
             {"field": "STEM Explorations", "majors": "General Engineering / Applied Sciences", "sample_role": "Research Lab Junior Fellow"},
             {"field": "Software Engineering Fundamentals", "majors": "Computer Science", "sample_role": "Junior Software Engineer"}
         ]
+    },
+    "visuospatial_creator": {
+        "title": "Visuospatial Creator",
+        "badge": "🎨",
+        "tagline": "Exceptional visuomotor precision, spatial symmetry mastery, and creative visual synthesis.",
+        "domains": ["Visuomotor Precision", "3D Spatial Rotation", "Working Memory"],
+        "careers": [
+            {"field": "Industrial Design & Architecture", "majors": "Architecture / Industrial Design", "sample_role": "Computational Spatial Architect"},
+            {"field": "Computer Graphics & Interactive Media", "majors": "Computer Science & Visual Arts", "sample_role": "Interactive Rendering & UI Engineer"},
+            {"field": "Biomedical & Precision Engineering", "majors": "Biomedical / Mechanical Design", "sample_role": "CAD & Prosthetics Systems Designer"}
+        ]
+    },
+    "executive_systems_analyst": {
+        "title": "Executive Systems Analyst",
+        "badge": "🔐",
+        "tagline": "Superior Stroop cognitive inhibition, Boolean gate deduction, and cryptographic pattern decoding.",
+        "domains": ["Executive Attention", "Boolean Logic", "Cryptanalysis"],
+        "careers": [
+            {"field": "Cryptography & Cyber Defense", "majors": "Applied Mathematics / Cybersecurity", "sample_role": "Applied Cryptographic Protocol Engineer"},
+            {"field": "Digital Silicon & Hardware Logic", "majors": "Electrical & Computer Engineering", "sample_role": "FPGA & VLSI Logic Architect"},
+            {"field": "Cognitive Neuroscience", "majors": "Neuroscience & Data Science", "sample_role": "Executive Function & Attention Researcher"}
+        ]
     }
 }
 
@@ -207,6 +229,31 @@ def compute_institutional_profile():
         ]
     }
 
+    # 8. Specialized Multi-Talent Spectrum (Institutional)
+    def _max_arena_pts(arena_key, default_pts=0):
+        try:
+            rows = db_fetchall("SELECT score_points FROM student_activity_history WHERE arena_type=? ORDER BY score_points DESC LIMIT 50", (arena_key,))
+            return max((r[0] or 0) for r in rows) if rows else default_pts
+        except Exception:
+            return default_pts
+
+    try:
+        draw_rows = db_fetchall("SELECT score, accuracy FROM drawing_submissions ORDER BY score DESC LIMIT 50")
+        draw_best = max((d[0] or 0) for d in draw_rows) if draw_rows else 76
+    except Exception:
+        draw_best = 76
+
+    specialized_talents = [
+        {"id": "drawing", "name": "Visuomotor Drawing & Art", "icon": "🎨", "score": round(_clamp(draw_best), 1), "metric_label": f"{draw_best}% Precision", "arena_url": "/drawing", "arena_label": "Open NeuroCanvas"},
+        {"id": "neurofocus", "name": "Executive Stroop Control", "icon": "🎯", "score": round(_clamp((_max_arena_pts('neurofocus', 400) / 600.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('neurofocus', 400)} Focus Pts", "arena_url": "/neurofocus", "arena_label": "Train NeuroFocus"},
+        {"id": "logic_gate", "name": "Boolean Logic Circuits", "icon": "🔌", "score": round(_clamp((_max_arena_pts('logic_gate', 360) / 500.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('logic_gate', 360)} Logic Pts", "arena_url": "/logic_gate", "arena_label": "Enter LogicGate"},
+        {"id": "cipher_quest", "name": "Cryptography & Ciphers", "icon": "🔐", "score": round(_clamp((_max_arena_pts('cipher_quest', 350) / 500.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('cipher_quest', 350)} Cipher Pts", "arena_url": "/cipher_quest", "arena_label": "Crack CipherQuest"},
+        {"id": "spatial_rotation", "name": "3D Spatial Mental Rotation", "icon": "🧊", "score": round(_clamp((_max_arena_pts('spatial_rotation', 350) / 500.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('spatial_rotation', 350)} Spatial Pts", "arena_url": "/spatial_rotation", "arena_label": "Launch 3D Arena"},
+        {"id": "neurobeat", "name": "Acoustic Pitch Memory", "icon": "🎵", "score": round(_clamp((_max_arena_pts('neurobeat', 360) / 540.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('neurobeat', 360)} Beat Pts", "arena_url": "/neurobeat", "arena_label": "Play NeuroBeat"},
+        {"id": "geo_quest", "name": "African & Global GeoQuest", "icon": "🌍", "score": round(_clamp((_max_arena_pts('geo_quest', 350) / 500.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('geo_quest', 350)} Geo Pts", "arena_url": "/geo_quest", "arena_label": "Explore GeoQuest"},
+        {"id": "chronologix", "name": "Chronological Synthesis", "icon": "⏳", "score": round(_clamp((_max_arena_pts('chronologix', 300) / 400.0) * 100.0), 1), "metric_label": f"{_max_arena_pts('chronologix', 300)} Chrono Pts", "arena_url": "/chronologix", "arena_label": "Play ChronoLogix"},
+    ]
+
     _institutional_cache = {
         "user_id": None,
         "username": "campus_benchmark",
@@ -218,6 +265,7 @@ def compute_institutional_profile():
         "lti": lti,
         "overall_percentile": overall_percentile,
         "domains": domains,
+        "specialized_talents": specialized_talents,
         "radar_labels": [d["name"].split("&")[0].strip() for d in domains],
         "radar_values": [d["score"] for d in domains],
         "archetype": archetype_info,
@@ -315,6 +363,62 @@ def compute_cognitive_profile(user_id):
     else:
         word_best, verbal_score = 0, 25.0
 
+    # 8. Specialized Arenas Integration (Drawing, NeuroFocus, LogicGate, CipherQuest, Spatial, NeuroBeat, GeoQuest, ChronoLogix)
+    try:
+        draw_rows = db_fetchall("SELECT score, accuracy, steadiness FROM drawing_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 20", (user_id,))
+    except Exception:
+        draw_rows = []
+    if draw_rows:
+        draw_best = max(d[0] or 0 for d in draw_rows)
+        draw_avg_acc = sum(d[1] or 0 for d in draw_rows) / len(draw_rows)
+        draw_score = _clamp(draw_best * 0.65 + draw_avg_acc * 0.35)
+        motor_score = _clamp(max(motor_score, motor_score * 0.75 + draw_score * 0.25))
+    else:
+        draw_best, draw_score = 0, 18.0
+
+    def _user_arena_stat(arena_key):
+        try:
+            r = db_fetchone(
+                "SELECT MAX(score_points), COUNT(*) FROM student_activity_history WHERE user_id=? AND arena_type=?",
+                (user_id, arena_key)
+            )
+            return (r[0] or 0, r[1] or 0) if r else (0, 0)
+        except Exception:
+            return (0, 0)
+
+    nf_pts, nf_cnt = _user_arena_stat("neurofocus")
+    lg_pts, lg_cnt = _user_arena_stat("logic_gate")
+    cp_pts, cp_cnt = _user_arena_stat("cipher_quest")
+    sp_pts, sp_cnt = _user_arena_stat("spatial_rotation")
+    nb_pts, nb_cnt = _user_arena_stat("neurobeat")
+    gq_pts, gq_cnt = _user_arena_stat("geo_quest")
+    ch_pts, ch_cnt = _user_arena_stat("chronologix")
+
+    nf_score = _clamp((nf_pts / 600.0) * 100.0) if nf_cnt else 20.0
+    lg_score = _clamp((lg_pts / 500.0) * 100.0) if lg_cnt else 20.0
+    cp_score = _clamp((cp_pts / 500.0) * 100.0) if cp_cnt else 20.0
+    sp_score = _clamp((sp_pts / 500.0) * 100.0) if sp_cnt else 20.0
+    nb_score = _clamp((nb_pts / 540.0) * 100.0) if nb_cnt else 20.0
+    gq_score = _clamp((gq_pts / 500.0) * 100.0) if gq_cnt else 20.0
+    ch_score = _clamp((ch_pts / 400.0) * 100.0) if ch_cnt else 20.0
+
+    if nf_cnt:
+        reflex_score = _clamp(max(reflex_score, reflex_score * 0.7 + nf_score * 0.3))
+    if lg_cnt or cp_cnt or sp_cnt:
+        inductive_boost = max(lg_score if lg_cnt else 0, cp_score if cp_cnt else 0, sp_score if sp_cnt else 0)
+        pattern_score = _clamp(max(pattern_score, pattern_score * 0.6 + inductive_boost * 0.4))
+
+    specialized_talents = [
+        {"id": "drawing", "name": "Visuomotor Drawing & Art", "icon": "🎨", "score": round(draw_score, 1), "metric_label": f"{draw_best}% Precision" if draw_rows else "Not Calibrated", "arena_url": "/drawing", "arena_label": "Open NeuroCanvas"},
+        {"id": "neurofocus", "name": "Executive Stroop Control", "icon": "🎯", "score": round(nf_score, 1), "metric_label": f"{nf_pts} Focus Pts" if nf_cnt else "Not Calibrated", "arena_url": "/neurofocus", "arena_label": "Train NeuroFocus"},
+        {"id": "logic_gate", "name": "Boolean Logic Circuits", "icon": "🔌", "score": round(lg_score, 1), "metric_label": f"{lg_pts} Logic Pts" if lg_cnt else "Not Calibrated", "arena_url": "/logic_gate", "arena_label": "Enter LogicGate"},
+        {"id": "cipher_quest", "name": "Cryptography & Ciphers", "icon": "🔐", "score": round(cp_score, 1), "metric_label": f"{cp_pts} Cipher Pts" if cp_cnt else "Not Calibrated", "arena_url": "/cipher_quest", "arena_label": "Crack CipherQuest"},
+        {"id": "spatial_rotation", "name": "3D Spatial Mental Rotation", "icon": "🧊", "score": round(sp_score, 1), "metric_label": f"{sp_pts} Spatial Pts" if sp_cnt else "Not Calibrated", "arena_url": "/spatial_rotation", "arena_label": "Launch 3D Arena"},
+        {"id": "neurobeat", "name": "Acoustic Pitch Memory", "icon": "🎵", "score": round(nb_score, 1), "metric_label": f"{nb_pts} Beat Pts" if nb_cnt else "Not Calibrated", "arena_url": "/neurobeat", "arena_label": "Play NeuroBeat"},
+        {"id": "geo_quest", "name": "African & Global GeoQuest", "icon": "🌍", "score": round(gq_score, 1), "metric_label": f"{gq_pts} Geo Pts" if gq_cnt else "Not Calibrated", "arena_url": "/geo_quest", "arena_label": "Explore GeoQuest"},
+        {"id": "chronologix", "name": "Chronological Synthesis", "icon": "⏳", "score": round(ch_score, 1), "metric_label": f"{ch_pts} Chrono Pts" if ch_cnt else "Not Calibrated", "arena_url": "/chronologix", "arena_label": "Play ChronoLogix"},
+    ]
+
     domains = [
         {
             "id": "motor",
@@ -385,6 +489,10 @@ def compute_cognitive_profile(user_id):
     high_count = sum(1 for d in domains if d["score"] >= 65.0)
     if high_count >= 4:
         archetype_key = "computational_polymath"
+    elif draw_rows and draw_score >= 78 and (sp_score >= 70 or draw_score >= avg_domain_score + 15):
+        archetype_key = "visuospatial_creator"
+    elif (nf_cnt or lg_cnt or cp_cnt) and ((nf_score + lg_score + cp_score) / 3.0) >= 72:
+        archetype_key = "executive_systems_analyst"
     elif top1["id"] in ("quantitative", "inductive") and top2["id"] in ("quantitative", "inductive", "strategic"):
         archetype_key = "algorithmic_architect"
     elif top1["id"] in ("strategic", "memory") and top2["id"] in ("strategic", "memory", "inductive"):
@@ -472,6 +580,16 @@ def compute_cognitive_profile(user_id):
             "action_label": "View Error Heatmap"
         })
 
+    # Specialized Talent Drill Recommendation
+    lowest_spec = sorted(specialized_talents, key=lambda x: x["score"])[0]
+    adaptive_drills.append({
+        "title": f"Explore {lowest_spec['name']}",
+        "reason": f"Specialized talent status: {lowest_spec['metric_label']}.",
+        "prescription": f"Complete a calibrated round in {lowest_spec['name']} to unlock hidden cognitive strengths and earn XP.",
+        "action_url": lowest_spec["arena_url"],
+        "action_label": lowest_spec["arena_label"]
+    })
+
     raw_hash_data = f"{user_id}:{user_row[1]}:{lti}:{overall_percentile}:{datetime.utcnow().strftime('%Y-%m-%d')}"
     dossier_hash = hashlib.sha256(raw_hash_data.encode()).hexdigest()[:16].upper()
 
@@ -489,6 +607,7 @@ def compute_cognitive_profile(user_id):
         "lti": lti,
         "overall_percentile": overall_percentile,
         "domains": domains,
+        "specialized_talents": specialized_talents,
         "radar_labels": [d["name"].split("&")[0].strip() for d in domains],
         "radar_values": [d["score"] for d in domains],
         "archetype": archetype_info,

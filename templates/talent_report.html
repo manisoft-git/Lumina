@@ -227,6 +227,28 @@
         </tbody>
     </table>
 
+    {% if profile.specialized_talents %}
+    <h3 class="section-title">Specialized Cognitive & Creative Talent Spectrum</h3>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Talent Arena</th>
+                <th>Recorded Benchmark</th>
+                <th>Normalized Index</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for st in profile.specialized_talents %}
+            <tr>
+                <td>{{ st.icon }} <strong>{{ st.name }}</strong></td>
+                <td>{{ st.metric_label }}</td>
+                <td>{{ st.score }} / 100</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
     <h3 class="section-title">Institutional & Academic Pathways Mapping</h3>
     <div class="pathways-grid">
         {% for c in profile.archetype.careers %}

@@ -173,6 +173,30 @@
         </div>
     </div>
 
+    {% if profile.specialized_talents %}
+    <!-- Specialized Talent Spectrum -->
+    <div class="talent-card" style="margin-bottom:28px;">
+        <h2>🎨 Specialized Talent Spectrum (Drawing, Focus, Logic & Spatial)</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
+            {% for st in profile.specialized_talents %}
+            <div style="background:var(--surface-solid); border:1px solid var(--border); border-radius:12px; padding:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-weight:700; font-size:0.9rem;">{{ st.icon }} {{ st.name }}</span>
+                    <strong style="color:var(--primary);">{{ st.score }}</strong>
+                </div>
+                <div class="domain-bar-bg" style="margin-bottom:8px;">
+                    <div class="domain-bar-fill" style="width:{{ st.score }}%; background:linear-gradient(90deg,#ec4899,#a855f7,#38bdf8);"></div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.78rem; color:var(--muted);">
+                    <span>{{ st.metric_label }}</span>
+                    <a href="{{ st.arena_url }}" style="color:var(--primary); font-weight:700; text-decoration:none;">{{ st.arena_label }} →</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <div class="talent-grid">
         <!-- Career & Academic Pathways -->
         <div class="talent-card">

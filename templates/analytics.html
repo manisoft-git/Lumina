@@ -420,16 +420,31 @@
             </p>
         </div>
         <div class="quick-share-buttons" style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn-share-record" onclick="quickShareShowcase("typing_record", "Broke {{ best_wpm }} WPM Personal Record! ⚡", "{{ best_wpm }} WPM • {{ best_acc }}% Acc", "High-cadence drill sprint with zero-distraction focus.")">
+            <button type="button" class="btn-share-record"
+                data-category="typing"
+                data-title="Broke {{ best_wpm }} WPM Personal Record! ⚡"
+                data-stat="{{ best_wpm }} WPM • {{ best_acc }}% Acc"
+                data-story="High-cadence drill sprint with zero-distraction focus."
+                onclick="quickShareFromButton(this)">
                 ⚡ Share {{ best_wpm }} WPM
             </button>
             {% if talent_profile and talent_profile.archetype %}
-            <button class="btn-share-record" style="background:linear-gradient(135deg, #38bdf8, #6366f1);" onclick="quickShareShowcase("cognitive_talent", "Cognitive Milestone: {{ talent_profile.archetype.title }} 🏛️", "LTI: {{ talent_profile.lti }} • Top {{ 100 - talent_profile.overall_percentile }}%", "Synthesized 7 cognitive axes across arithmetic, sequence logic, and motor cadence.")">
+            <button type="button" class="btn-share-record" style="background:linear-gradient(135deg, #38bdf8, #6366f1);"
+                data-category="any"
+                data-title="Cognitive Milestone: {{ talent_profile.archetype.title }} 🏛️"
+                data-stat="LTI: {{ talent_profile.lti }} • Top {{ 100 - talent_profile.overall_percentile }}%"
+                data-story="Synthesized cognitive axes across arithmetic, sequence logic, drawing, and motor cadence."
+                onclick="quickShareFromButton(this)">
                 🧠 Share LTI {{ talent_profile.lti }}
             </button>
             {% endif %}
             {% if chess_best and chess_best > 1200 %}
-            <button class="btn-share-record" style="background:linear-gradient(135deg, #10b981, #059669);" onclick="quickShareShowcase("chess_win", "Tactical Chess Breakthrough: {{ chess_best }} ELO! ♟️", "{{ chess_best }} Peak ELO", "Defeated positional tactical engine through calculated endgame pawn promotion.")">
+            <button type="button" class="btn-share-record" style="background:linear-gradient(135deg, #10b981, #059669);"
+                data-category="chess"
+                data-title="Tactical Chess Breakthrough: {{ chess_best }} ELO! ♟️"
+                data-stat="{{ chess_best }} Peak ELO"
+                data-story="Defeated positional tactical engine through calculated endgame pawn promotion."
+                onclick="quickShareFromButton(this)">
                 ♟️ Share {{ chess_best }} ELO
             </button>
             {% endif %}
@@ -499,6 +514,43 @@
             {% endif %}
         </div>
     </section>
+
+    {% if talent_profile and talent_profile.specialized_talents %}
+    <!-- Specialized Multi-Talent Spectrum -->
+    <section class="analytics-section">
+        <div class="section-header-bar">
+            <div>
+                <h2 style="margin:0; font-size:1.3rem;">🎨 Specialized Multi-Talent Spectrum</h2>
+                <span style="font-size:0.82rem; color:var(--muted);">Visuomotor Drawing, Executive Attention, Boolean Circuits, Cryptography & Spatial Arenas</span>
+            </div>
+            <a href="{{ url_for('games_hub') }}" class="no-print" style="font-size:0.85rem; font-weight:700; color:var(--primary);">
+                Explore All 21 Arenas &rarr;
+            </a>
+        </div>
+        <div class="domain-matrix-grid">
+            {% for st in talent_profile.specialized_talents %}
+            <div class="domain-card">
+                <div>
+                    <div class="domain-card-head">
+                        <div class="domain-name">
+                            <span>{{ st.icon }}</span>
+                            <span>{{ st.name }}</span>
+                        </div>
+                        <div class="domain-score">{{ st.score }}<span style="font-size:0.8rem; color:var(--muted);">/100</span></div>
+                    </div>
+                    <div class="domain-bar-bg">
+                        <div class="domain-bar-fill" style="width: {{ st.score }}%; background: linear-gradient(90deg, #ec4899, #a855f7, #38bdf8);"></div>
+                    </div>
+                </div>
+                <div class="domain-footer">
+                    <span>{{ st.metric_label }}</span>
+                    <a href="{{ st.arena_url }}" class="no-print">{{ st.arena_label }} &rarr;</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 
     <!-- Keyboard Error Biometric Heatmap -->
     <section class="analytics-section">
@@ -845,31 +897,52 @@ function showToast(msg) {
     }
 }
 
-function quickShareShowcase(category, title, stat, story) {
+function quickShareFromButton(btn) {
+    if (!btn) return;
+    quickShareShowcase(
+        btn.getAttribute("data-category") || "any",
+        btn.getAttribute("data-title") || "Lumina Milestone",
+        btn.getAttribute("data-stat") || "",
+        btn.getAttribute("data-story") || ""
+    );
+}
+
+async function quickShareShowcase(category, title, stat, story) {
     if (!confirm("Publish milestone to Parent & Community Showcase?\n\n\"" + title + "\" (" + stat + ")")) return;
 
-    fetch("/showcase/post", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-            title: title,
-            achievement_type: category,
-            stat_highlight: stat,
-            content: story,
-            media_type: "image",
-            media_url: ""
-        })
-    })
-    .then(r => r.json())
-    .then(d => {
+    try {
+        const histRes = await fetch("/api/student/history");
+        if (!histRes.ok) {
+            alert("Please sign in and complete an arena session to share a verified milestone.");
+            return;
+        }
+        const historyList = await histRes.json();
+        const unposted = (Array.isArray(historyList) ? historyList : []).filter(h => !h.is_posted);
+        const match = unposted.find(h => category === "any" || h.arena_type === category) || unposted[0];
+
+        if (!match) {
+            alert("Complete a new typing race, drawing calibration, or cognitive arena to unlock a fresh verified milestone!");
+            return;
+        }
+
+        const res = await fetch("/showcase/post", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                history_id: match.id,
+                content: story || match.description
+            })
+        });
+        const d = await res.json();
         if (d.success) {
             showToast("🎉 Milestone is now live on the Parent Showcase!");
-            setTimeout(() => { window.location.href = "/showcase"; }, 1200);
+            setTimeout(() => { window.location.href = "/showcase"; }, 1100);
         } else {
-            alert(d.error || "Failed to post to showcase. Please sign in first.");
+            alert(d.error || "Failed to post to showcase.");
         }
-    })
-    .catch(e => alert("Error publishing milestone: " + e));
+    } catch (e) {
+        alert("Please sign in to share verified milestones to Showcase.");
+    }
 }
 
 // Initial render

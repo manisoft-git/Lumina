@@ -1,0 +1,1371 @@
+{% extends "base.html" %}
+{% block title %}NeuroCanvas — Drawing & Visuomotor Cognitive Area | Lumina{% endblock %}
+{% block head %}
+<style>
+.canvas-arena-wrap { max-width: 1080px; margin: 16px auto 48px; padding: 0 14px; }
+.canvas-arena-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 18px 44px rgba(0,0,0,0.38);
+    position: relative;
+    overflow: hidden;
+}
+.canvas-arena-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #ec4899, #f59e0b, #10b981, #38bdf8);
+}
+.nc-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin: 22px 0;
+}
+.nc-mode-card {
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 155px;
+}
+.nc-mode-card:hover {
+    border-color: #ec4899;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 22px rgba(236,72,153,0.18);
+}
+.nc-mode-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+}
+.nc-workspace {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 16px;
+    align-items: start;
+}
+@media (max-width: 860px) {
+    .nc-workspace { grid-template-columns: 1fr; }
+    .canvas-arena-card { padding: 16px; }
+}
+.nc-toolbar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.nc-tool-section-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+.nc-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+.nc-tool-btn {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    transition: all 0.15s ease;
+}
+.nc-tool-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: #38bdf8;
+    color: #38bdf8;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+.nc-palette {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+.nc-swatch {
+    width: 100%;
+    aspect-ratio: 1;
+    min-height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+.nc-swatch.active {
+    transform: scale(1.16);
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #38bdf8;
+}
+.nc-canvas-stage {
+    position: relative;
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid var(--border-strong);
+    background: #0b1120;
+    box-shadow: inset 0 0 24px rgba(0,0,0,0.45);
+    aspect-ratio: 4 / 3;
+    min-height: 320px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.nc-canvas-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+}
+#nc-guide-canvas { pointer-events: none; z-index: 2; }
+#nc-draw-canvas { z-index: 3; cursor: crosshair; }
+.nc-hud-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+}
+.nc-stat-pill {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+.nc-memory-banner {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #f59e0b;
+    color: #fbbf24;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    display: none;
+    pointer-events: none;
+    white-space: nowrap;
+}
+.nc-debrief-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 4px solid #ec4899;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 14px;
+    display: none;
+}
+.nc-leaderboard-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-top: 22px;
+    text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="canvas-arena-wrap">
+    <div class="canvas-arena-card">
+
+        <!-- Start Screen -->
+        <div id="nc-start-screen" style="text-align:center;">
+            <div style="font-size:3.2rem; margin-bottom:8px;">🎨</div>
+            <span class="nc-mode-tag" style="background:rgba(236,72,153,0.18); color:#f472b6;">Arena 18 • Visuomotor & Spatial Art</span>
+            <h1 style="font-size:2.1rem; font-weight:900; margin:4px 0 8px;">NeuroCanvas Cognitive Drawing Area</h1>
+            <p style="color:var(--muted); max-width:680px; margin:0 auto 20px; line-height:1.55;">
+                Calibrate visuomotor coordination, mirror symmetry deduction, eidetic visual memory, and freehand spatial expression. Every scored trial measures contour accuracy, figure coverage, and motor steadiness.
+            </p>
+
+            <div class="nc-mode-grid">
+                <button type="button" class="nc-mode-card" onclick="launchNeuroCanvas('trace')">
+                    <div>
+                        <span class="nc-mode-tag" style="background:rgba(56,189,248,0.18); color:#38bdf8;">5-Round Calibrated</span>
+                        <h3 style="margin:0 0 6px; font-size:1.1rem; color:var(--text);">📐 Precision Trace Calibration</h3>
+                        <p style="margin:0; font-size:0.84rem; color:var(--muted); line-height:1.45;">
+                            Trace 5 progressive figures (Star Polygon, Golden Circle, 3D Cube, Spiral, Mandala) scored on geometric accuracy &amp; steadiness.
+                        </p>
+                    </div>
+                    <div style="margin-top:12px; color:#38bdf8; font-weight:800; font-size:0.85rem;">Start Calibration →</div>
+                </button>
+
+                <button type="button" class="nc-mode-card" onclick="launchNeuroCanvas('symmetry')">
+                    <div>
+                        <span class="nc-mode-tag" style="background:rgba(168,85,247,0.18); color:#c084fc;">Visuospatial Logic</span>
+                        <h3 style="margin:0 0 6px; font-size:1.1rem; color:var(--text);">🪞 Mirror Symmetry Completion</h3>
+                        <p style="margin:0; font-size:0.84rem; color:var(--muted); line-height:1.45;">
+                            Observe the left half across a central mirror axis and draw the exact reflected counterpart on the right without guides.
+                        </p>
+                    </div>
+                    <div style="margin-top:12px; color:#c084fc; font-weight:800; font-size:0.85rem;">Start Symmetry →</div>
+                </button>
+
+                <button type="button" class="nc-mode-card" onclick="launchNeuroCanvas('memory')">
+                    <div>
+                        <span class="nc-mode-tag" style="background:rgba(245,158,11,0.18); color:#fbbf24;">Eidetic Memory</span>
+                        <h3 style="margin:0 0 6px; font-size:1.1rem; color:var(--text);">🧠 Visual Memory Recall</h3>
+                        <p style="margin:0; font-size:0.84rem; color:var(--muted); line-height:1.45;">
+                            Study a geometric glyph for 4 seconds before it vanishes, then reconstruct its exact proportions from visual working memory.
+                        </p>
+                    </div>
+                    <div style="margin-top:12px; color:#fbbf24; font-weight:800; font-size:0.85rem;">Test Recall →</div>
+                </button>
+
+                <button type="button" class="nc-mode-card" onclick="launchNeuroCanvas('freehand')">
+                    <div>
+                        <span class="nc-mode-tag" style="background:rgba(16,185,129,0.18); color:#34d399;">Creative Portfolio</span>
+                        <h3 style="margin:0 0 6px; font-size:1.1rem; color:var(--text);">🖌️ Sovereign Art Studio</h3>
+                        <p style="margin:0; font-size:0.84rem; color:var(--muted); line-height:1.45;">
+                            Multi-brush digital canvas with Calligraphy, Neon Glow, Radial Kaleidoscope Symmetry (2x–8x), Fill, PNG Export &amp; Showcase Publishing.
+                        </p>
+                    </div>
+                    <div style="margin-top:12px; color:#34d399; font-weight:800; font-size:0.85rem;">Open Studio →</div>
+                </button>
+            </div>
+
+            <div class="nc-leaderboard-box" style="max-width:540px; margin:20px auto 0;">
+                <div style="font-weight:800; font-size:0.95rem; color:#f59e0b; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <span>🏆</span><span>Top Campus NeuroCanvas Artists &amp; Visuomotor Champions</span>
+                </div>
+                <div id="nc-cohort-leaders" style="color:var(--muted); font-size:0.88rem;">Loading leaderboard...</div>
+            </div>
+        </div>
+
+        <!-- Active Studio / Calibration Screen -->
+        <div id="nc-studio-screen" style="display:none;">
+            <div class="nc-hud-bar">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-small btn-secondary" onclick="returnToModeSelect()" style="min-height:40px;">← Modes</button>
+                    <span class="nc-mode-tag" id="nc-active-mode-badge" style="background:rgba(236,72,153,0.2); color:#f472b6; margin:0;">PRECISION TRACE</span>
+                    <span id="nc-prompt-title" style="font-weight:800; font-size:1rem;">Round 1/5: Star Vector</span>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <div class="nc-stat-pill" id="nc-timer-pill">⏱️ <span id="nc-timer-val">0.0s</span></div>
+                    <div class="nc-stat-pill" id="nc-score-pill" style="color:#10b981;">Score: <span id="nc-running-score">0</span></div>
+                </div>
+            </div>
+
+            <div class="nc-workspace">
+                <!-- Left Toolbar -->
+                <div class="nc-toolbar">
+                    <div id="nc-freehand-tools">
+                        <div class="nc-tool-section-title">Brushes &amp; Geometry</div>
+                        <div class="nc-btn-grid">
+                            <button type="button" class="nc-tool-btn active" data-tool="pen" onclick="selectTool('pen', this)"><span>✒️</span><span>Pen</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="calligraphy" onclick="selectTool('calligraphy', this)"><span>🖌️</span><span>Callig</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="neon" onclick="selectTool('neon', this)"><span>✨</span><span>Neon</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="line" onclick="selectTool('line', this)"><span>📏</span><span>Line</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="circle" onclick="selectTool('circle', this)"><span>⭕</span><span>Circle</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="rect" onclick="selectTool('rect', this)"><span>⬜</span><span>Rect</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="fill" onclick="selectTool('fill', this)"><span>🪣</span><span>Fill</span></button>
+                            <button type="button" class="nc-tool-btn" data-tool="eraser" onclick="selectTool('eraser', this)"><span>🧽</span><span>Erase</span></button>
+                            <button type="button" class="nc-tool-btn" onclick="togglePaperTheme()" id="nc-paper-btn"><span>🌗</span><span>Paper</span></button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="nc-tool-section-title">Color Palette</div>
+                        <div class="nc-palette" id="nc-palette"></div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; gap:8px;">
+                            <label for="nc-color-picker" style="font-size:0.78rem; color:var(--muted); font-weight:700;">Custom</label>
+                            <input type="color" id="nc-color-picker" value="#38bdf8" oninput="setBrushColor(this.value)" style="width:48px; height:30px; border:none; background:none; cursor:pointer;">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="nc-tool-section-title" style="display:flex; justify-content:space-between;">
+                            <span>Brush Size</span><span id="nc-size-label">5px</span>
+                        </div>
+                        <input type="range" id="nc-brush-size" min="2" max="32" value="5" oninput="setBrushSize(this.value)" style="width:100%;">
+                    </div>
+
+                    <div id="nc-symmetry-controls">
+                        <div class="nc-tool-section-title">Radial Symmetry</div>
+                        <select id="nc-symmetry-select" onchange="setSymmetry(this.value)" class="form-control" style="width:100%; background:var(--surface-solid); color:var(--text); border:1px solid var(--border); padding:8px; border-radius:8px; font-weight:700;">
+                            <option value="1">1x (Standard)</option>
+                            <option value="2">2x Mirror</option>
+                            <option value="4">4x Mandala</option>
+                            <option value="6">6x Snowflake</option>
+                            <option value="8">8x Kaleidoscope</option>
+                        </select>
+                    </div>
+
+                    <div id="nc-guide-controls">
+                        <div class="nc-tool-section-title">Guide Grid Overlay</div>
+                        <select id="nc-grid-select" onchange="redrawGuideOverlay()" class="form-control" style="width:100%; background:var(--surface-solid); color:var(--text); border:1px solid var(--border); padding:8px; border-radius:8px; font-weight:700;">
+                            <option value="none">No Grid</option>
+                            <option value="square">Square Grid</option>
+                            <option value="isometric">Isometric CAD</option>
+                            <option value="thirds">Rule of Thirds</option>
+                        </select>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                        <button type="button" class="nc-tool-btn" onclick="undoCanvas()">↩️ Undo</button>
+                        <button type="button" class="nc-tool-btn" onclick="redoCanvas()">↪️ Redo</button>
+                        <button type="button" class="nc-tool-btn" onclick="clearDrawingCanvas()">🗑️ Clear</button>
+                        <button type="button" class="nc-tool-btn" onclick="downloadArtworkPNG()">💾 PNG</button>
+                    </div>
+                </div>
+
+                <!-- Right Canvas Area -->
+                <div>
+                    <div class="nc-canvas-stage" id="nc-stage">
+                        <div class="nc-memory-banner" id="nc-memory-banner">👀 Memorize shape: 4.0s</div>
+                        <canvas id="nc-guide-canvas"></canvas>
+                        <canvas id="nc-draw-canvas" aria-label="NeuroCanvas interactive drawing surface"></canvas>
+                    </div>
+
+                    <div id="nc-freehand-meta" style="display:none; margin-top:12px; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <input type="text" id="nc-art-title" placeholder="Title your artwork (e.g. Solar Symmetry Mandala)" maxlength="80" style="flex:1; min-width:200px; padding:10px 14px; border-radius:10px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-weight:600;">
+                        <button type="button" class="btn btn-primary" onclick="submitFreehandArtwork()" style="background:linear-gradient(135deg,#10b981,#0ea5e9); font-weight:800; min-height:44px;">
+                            ✨ Save Artwork &amp; Score Studio
+                        </button>
+                    </div>
+
+                    <div id="nc-scored-actions" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+                        <button type="button" id="nc-evaluate-btn" class="btn btn-primary" onclick="evaluateCurrentRound()" style="flex:1; min-height:46px; font-weight:800; background:linear-gradient(135deg,#ec4899,#8b5cf6);">
+                            ✅ Evaluate My Drawing
+                        </button>
+                        <button type="button" id="nc-next-btn" class="btn btn-primary" onclick="advanceNextRound()" style="display:none; flex:1; min-height:46px; font-weight:800; background:#10b981; color:#000;">
+                            Next Challenge →
+                        </button>
+                    </div>
+
+                    <div class="nc-debrief-box" id="nc-debrief-box"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="nc-results-screen" style="display:none; text-align:center; padding:20px 8px;">
+            <div style="font-size:3.5rem; margin-bottom:8px;">🎨</div>
+            <h2 style="font-size:2rem; font-weight:900; margin-bottom:6px;" id="nc-res-heading">Visuomotor Calibration Complete!</h2>
+            <p style="color:var(--muted); max-width:600px; margin:0 auto 20px;" id="nc-res-feedback"></p>
+
+            <div style="max-width:340px; margin:0 auto 20px; border-radius:14px; overflow:hidden; border:2px solid var(--border-strong); background:#0b1120;">
+                <img id="nc-res-preview" alt="Submitted NeuroCanvas drawing" style="width:100%; display:block;">
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; max-width:560px; margin:0 auto 24px;">
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Visuomotor Score</div>
+                    <div id="nc-res-score" style="font-size:1.7rem; font-weight:900; color:#ec4899;">0</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Precision</div>
+                    <div id="nc-res-acc" style="font-size:1.7rem; font-weight:900; color:#38bdf8;">0%</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Steadiness</div>
+                    <div id="nc-res-stead" style="font-size:1.7rem; font-weight:900; color:#10b981;">0%</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">XP Awarded</div>
+                    <div id="nc-res-xp" style="font-size:1.7rem; font-weight:900; color:#fbbf24;">+0</div>
+                </div>
+            </div>
+
+            <div id="nc-round-breakdown" style="max-width:620px; margin:0 auto 22px; text-align:left; display:grid; gap:8px;"></div>
+
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" onclick="launchNeuroCanvas(activeMode)" style="font-weight:800;">🔄 Practice Again</button>
+                <button type="button" id="nc-showcase-btn" class="btn btn-secondary" onclick="publishDrawingShowcase()" style="background:#f472b6; color:#000; font-weight:800;">🌟 Publish Artwork to Showcase</button>
+                <button type="button" class="btn btn-secondary" onclick="returnToModeSelect()">🎨 Switch Mode</button>
+                <a href="{{ url_for('games_hub') }}" class="btn btn-secondary">🎮 Games Hub</a>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const SWATCHES = [
+    '#38bdf8', '#ec4899', '#10b981', '#f59e0b', '#a855f7', '#ef4444',
+    '#f8fafc', '#fde047', '#22d3ee', '#fb7185', '#4ade80', '#0f172a'
+];
+
+let activeMode = 'trace';
+let activeTool = 'pen';
+let brushColor = '#38bdf8';
+let brushSize = 5;
+let symmetryFactor = 1;
+let darkPaper = true;
+
+let guideCanvas, drawCanvas, guideCtx, drawCtx;
+let canvasW = 800, canvasH = 600;
+let drawingActive = false;
+let currentStroke = [];
+let allStrokes = [];
+let undoStack = [];
+let redoStack = [];
+let shapeSnapshot = null;
+let startPt = null;
+
+let roundIdx = 0;
+let roundResults = [];
+let roundStartMs = 0;
+let roundTimerHandle = null;
+let memoryLocked = false;
+let latestHistoryId = null;
+let latestArtworkUrl = '';
+let latestScoreSummary = {};
+
+// Normalized [0..1] geometric path generators
+function buildPolyPath(pts, closed = true, stepsPerSeg = 26) {
+    const out = [];
+    const total = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < total; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        for (let s = 0; s <= stepsPerSeg; s++) {
+            const t = s / stepsPerSeg;
+            out.push({ x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t });
+        }
+    }
+    return out;
+}
+
+function buildCirclePath(cx, cy, r, steps = 90) {
+    const out = [];
+    for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        out.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+    }
+    return out;
+}
+
+function buildSpiralPath(cx, cy, maxR, turns = 2.5, steps = 160) {
+    const out = [];
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const a = t * turns * Math.PI * 2;
+        const r = 0.03 + t * maxR;
+        out.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+    }
+    return out;
+}
+
+function buildStarPath(cx, cy, rOuter, rInner, points = 5) {
+    const verts = [];
+    for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? rOuter : rInner;
+        const a = (i * Math.PI) / points - Math.PI / 2;
+        verts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return buildPolyPath(verts, true, 16);
+}
+
+const TRACE_CHALLENGES = [
+    {
+        name: 'Star Vector Polygon',
+        hint: 'Trace the 5-pointed star cleanly with crisp vertices.',
+        segments: () => [buildStarPath(0.5, 0.5, 0.34, 0.14, 5)]
+    },
+    {
+        name: 'Concentric Golden Rings',
+        hint: 'Trace both concentric circles smoothly without jagged breaks.',
+        segments: () => [buildCirclePath(0.5, 0.5, 0.32), buildCirclePath(0.5, 0.5, 0.17, 64)]
+    },
+    {
+        name: 'Isometric 3D Prism Cube',
+        hint: 'Reproduce the wireframe isometric cube edges in 3D space.',
+        segments: () => {
+            const top = buildPolyPath([[0.5,0.18],[0.72,0.31],[0.5,0.44],[0.28,0.31]], true, 18);
+            const left = buildPolyPath([[0.28,0.31],[0.28,0.65],[0.5,0.79],[0.5,0.44]], false, 18);
+            const right = buildPolyPath([[0.72,0.31],[0.72,0.65],[0.5,0.79]], false, 18);
+            return [top, left, right];
+        }
+    },
+    {
+        name: 'Fibonacci Archimedes Spiral',
+        hint: 'Follow the continuous outward spiral with steady hand speed.',
+        segments: () => [buildSpiralPath(0.5, 0.5, 0.34, 2.4, 170)]
+    },
+    {
+        name: 'Sacred Octagram Lattice',
+        hint: 'Trace both overlapping rotated squares forming the 8-point lattice.',
+        segments: () => [
+            buildPolyPath([[0.30,0.24],[0.70,0.24],[0.70,0.76],[0.30,0.76]], true, 20),
+            buildPolyPath([[0.50,0.14],[0.78,0.50],[0.50,0.86],[0.22,0.50]], true, 20)
+        ]
+    }
+];
+
+const SYMMETRY_CHALLENGES = [
+    {
+        name: 'Crystal Wing Symmetry',
+        hint: 'Left wing is shown. Draw its exact mirror reflection on the right of the axis!',
+        leftSegs: () => [buildPolyPath([[0.5,0.18],[0.25,0.34],[0.36,0.52],[0.22,0.70],[0.5,0.84]], false, 20)],
+    },
+    {
+        name: 'Geometric Butterfly',
+        hint: 'Complete the right half of the butterfly symmetric across x = 0.5.',
+        leftSegs: () => [
+            buildPolyPath([[0.5,0.35],[0.22,0.18],[0.18,0.45],[0.5,0.52]], false, 18),
+            buildPolyPath([[0.5,0.52],[0.24,0.62],[0.32,0.84],[0.5,0.70]], false, 18)
+        ],
+    },
+    {
+        name: 'Crown Crest Shield',
+        hint: 'Mirror the royal shield crest cleanly onto the right half.',
+        leftSegs: () => [
+            buildPolyPath([[0.5,0.20],[0.38,0.34],[0.26,0.24],[0.26,0.62],[0.5,0.84]], false, 20)
+        ],
+    },
+    {
+        name: 'Twin Hexagon Node',
+        hint: 'Complete the symmetric architectural prism on the right.',
+        leftSegs: () => [
+            buildPolyPath([[0.5,0.18],[0.24,0.34],[0.24,0.66],[0.5,0.82]], false, 20),
+            buildPolyPath([[0.5,0.34],[0.35,0.50],[0.5,0.66]], false, 16)
+        ],
+    },
+    {
+        name: 'Orbital Lotus Arc',
+        hint: 'Draw the mirrored petal arcs on the right side of the golden axis.',
+        leftSegs: () => [
+            buildPolyPath([[0.5,0.16],[0.31,0.38],[0.31,0.62],[0.5,0.84]], false, 20),
+            buildPolyPath([[0.5,0.28],[0.19,0.50],[0.5,0.72]], false, 20)
+        ],
+    }
+];
+
+const MEMORY_CHALLENGES = [
+    {
+        name: 'Diamond Compass',
+        segments: () => [
+            buildPolyPath([[0.5,0.16],[0.74,0.50],[0.5,0.84],[0.26,0.50]], true, 20),
+            buildPolyPath([[0.5,0.16],[0.5,0.84]], false, 20)
+        ]
+    },
+    {
+        name: 'Triforce Delta Matrix',
+        segments: () => [
+            buildPolyPath([[0.5,0.18],[0.76,0.78],[0.24,0.78]], true, 22),
+            buildPolyPath([[0.37,0.48],[0.63,0.48],[0.5,0.78]], true, 16)
+        ]
+    },
+    {
+        name: 'Hourglass Vector',
+        segments: () => [
+            buildPolyPath([[0.28,0.22],[0.72,0.22],[0.28,0.78],[0.72,0.78]], true, 22)
+        ]
+    },
+    {
+        name: 'Neural Crosshair',
+        segments: () => [
+            buildCirclePath(0.5, 0.5, 0.27, 72),
+            buildPolyPath([[0.20,0.50],[0.80,0.50]], false, 20),
+            buildPolyPath([[0.50,0.18],[0.50,0.82]], false, 20)
+        ]
+    }
+];
+
+function initPalette() {
+    const pal = document.getElementById('nc-palette');
+    if (!pal || pal.children.length > 0) return;
+    SWATCHES.forEach((hex, idx) => {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'nc-swatch' + (idx === 0 ? ' active' : '');
+        sw.style.background = hex;
+        sw.setAttribute('aria-label', 'Color ' + hex);
+        sw.onclick = () => {
+            document.querySelectorAll('.nc-swatch').forEach(s => s.classList.remove('active'));
+            sw.classList.add('active');
+            setBrushColor(hex);
+        };
+        pal.appendChild(sw);
+    });
+}
+
+function initCanvases() {
+    guideCanvas = document.getElementById('nc-guide-canvas');
+    drawCanvas = document.getElementById('nc-draw-canvas');
+    const stage = document.getElementById('nc-stage');
+    const rect = stage.getBoundingClientRect();
+    canvasW = Math.max(320, Math.round(rect.width || 720));
+    canvasH = Math.max(260, Math.round(rect.height || 520));
+
+    [guideCanvas, drawCanvas].forEach(c => {
+        c.width = canvasW;
+        c.height = canvasH;
+    });
+    guideCtx = guideCanvas.getContext('2d');
+    drawCtx = drawCanvas.getContext('2d');
+
+    if (!drawCanvas.dataset.bound) {
+        drawCanvas.dataset.bound = '1';
+        drawCanvas.addEventListener('pointerdown', onPointerDown);
+        drawCanvas.addEventListener('pointermove', onPointerMove);
+        drawCanvas.addEventListener('pointerup', onPointerUp);
+        drawCanvas.addEventListener('pointercancel', onPointerUp);
+    }
+}
+
+function launchNeuroCanvas(mode) {
+    activeMode = mode;
+    roundIdx = 0;
+    roundResults = [];
+    latestHistoryId = null;
+    latestArtworkUrl = '';
+    document.getElementById('nc-running-score').textContent = '0';
+    document.getElementById('nc-start-screen').style.display = 'none';
+    document.getElementById('nc-results-screen').style.display = 'none';
+    document.getElementById('nc-studio-screen').style.display = 'block';
+
+    initPalette();
+    initCanvases();
+    resetCanvasPaper();
+
+    const modeBadges = {
+        trace: 'PRECISION TRACE',
+        symmetry: 'MIRROR SYMMETRY',
+        memory: 'EIDETIC RECALL',
+        freehand: 'CREATIVE STUDIO'
+    };
+    document.getElementById('nc-active-mode-badge').textContent = modeBadges[mode] || 'STUDIO';
+
+    const isFree = (mode === 'freehand');
+    document.getElementById('nc-freehand-meta').style.display = isFree ? 'flex' : 'none';
+    document.getElementById('nc-scored-actions').style.display = isFree ? 'none' : 'flex';
+    document.getElementById('nc-timer-pill').style.display = isFree ? 'none' : 'block';
+    document.getElementById('nc-score-pill').style.display = isFree ? 'none' : 'block';
+    document.getElementById('nc-symmetry-controls').style.display = isFree ? 'block' : 'none';
+    document.getElementById('nc-debrief-box').style.display = 'none';
+
+    if (isFree) {
+        document.getElementById('nc-prompt-title').textContent = 'Freehand Creative Art & Symmetry Studio';
+        setSymmetry(1);
+        redrawGuideOverlay();
+    } else {
+        selectTool('pen', document.querySelector('[data-tool="pen"]'));
+        setSymmetry(1);
+        loadCognitiveRound();
+    }
+    if (window.LuminaAudio) LuminaAudio.gameStart();
+}
+
+function returnToModeSelect() {
+    clearInterval(roundTimerHandle);
+    document.getElementById('nc-studio-screen').style.display = 'none';
+    document.getElementById('nc-results-screen').style.display = 'none';
+    document.getElementById('nc-start-screen').style.display = 'block';
+    loadDrawingLeaderboard();
+}
+
+function resetCanvasPaper() {
+    if (!drawCtx) return;
+    drawCtx.fillStyle = darkPaper ? '#0b1120' : '#fffef8';
+    drawCtx.fillRect(0, 0, canvasW, canvasH);
+    allStrokes = [];
+    undoStack = [drawCanvas.toDataURL()];
+    redoStack = [];
+}
+
+function togglePaperTheme() {
+    darkPaper = !darkPaper;
+    resetCanvasPaper();
+    redrawGuideOverlay();
+    if (window.LuminaAudio) LuminaAudio.playClick();
+}
+
+function selectTool(tool, btn) {
+    activeTool = tool;
+    document.querySelectorAll('.nc-tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    if (window.LuminaAudio) LuminaAudio.playClick();
+}
+
+function setBrushColor(hex) {
+    brushColor = hex;
+    const picker = document.getElementById('nc-color-picker');
+    if (picker) picker.value = hex;
+}
+
+function setBrushSize(val) {
+    brushSize = parseInt(val, 10) || 5;
+    document.getElementById('nc-size-label').textContent = brushSize + 'px';
+}
+
+function setSymmetry(val) {
+    symmetryFactor = parseInt(val, 10) || 1;
+    const sel = document.getElementById('nc-symmetry-select');
+    if (sel) sel.value = String(symmetryFactor);
+}
+
+function getCanvasPoint(e) {
+    const rect = drawCanvas.getBoundingClientRect();
+    const scaleX = canvasW / Math.max(rect.width, 1);
+    const scaleY = canvasH / Math.max(rect.height, 1);
+    return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+        nx: (e.clientX - rect.left) / Math.max(rect.width, 1),
+        ny: (e.clientY - rect.top) / Math.max(rect.height, 1),
+        t: performance.now()
+    };
+}
+
+function pushUndoState() {
+    undoStack.push(drawCanvas.toDataURL());
+    if (undoStack.length > 30) undoStack.shift();
+    redoStack = [];
+}
+
+function undoCanvas() {
+    if (undoStack.length <= 1) return;
+    const current = undoStack.pop();
+    redoStack.push(current);
+    const prev = undoStack[undoStack.length - 1];
+    restoreDataUrl(prev);
+    if (allStrokes.length > 0) allStrokes.pop();
+}
+
+function redoCanvas() {
+    if (redoStack.length === 0) return;
+    const next = redoStack.pop();
+    undoStack.push(next);
+    restoreDataUrl(next);
+}
+
+function restoreDataUrl(url) {
+    const img = new Image();
+    img.onload = () => {
+        drawCtx.clearRect(0, 0, canvasW, canvasH);
+        drawCtx.drawImage(img, 0, 0, canvasW, canvasH);
+    };
+    img.src = url;
+}
+
+function clearDrawingCanvas() {
+    drawCtx.fillStyle = darkPaper ? '#0b1120' : '#fffef8';
+    drawCtx.fillRect(0, 0, canvasW, canvasH);
+    allStrokes = [];
+    pushUndoState();
+}
+
+function drawSymmetricSegment(p1, p2) {
+    const cx = canvasW / 2;
+    const cy = canvasH / 2;
+    const folds = activeMode === 'freehand' ? symmetryFactor : 1;
+
+    for (let k = 0; k < folds; k++) {
+        const angle = (k * Math.PI * 2) / folds;
+        drawCtx.save();
+        drawCtx.translate(cx, cy);
+        drawCtx.rotate(angle);
+        drawCtx.translate(-cx, -cy);
+        renderSegment(p1, p2);
+        drawCtx.restore();
+    }
+}
+
+function renderSegment(p1, p2) {
+    drawCtx.save();
+    drawCtx.lineCap = 'round';
+    drawCtx.lineJoin = 'round';
+
+    if (activeTool === 'eraser') {
+        drawCtx.strokeStyle = darkPaper ? '#0b1120' : '#fffef8';
+        drawCtx.lineWidth = brushSize * 2.2;
+    } else if (activeTool === 'neon') {
+        drawCtx.strokeStyle = brushColor;
+        drawCtx.shadowColor = brushColor;
+        drawCtx.shadowBlur = Math.max(10, brushSize * 2);
+        drawCtx.lineWidth = brushSize;
+    } else if (activeTool === 'calligraphy') {
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const speed = Math.hypot(dx, dy);
+        drawCtx.strokeStyle = brushColor;
+        drawCtx.lineWidth = Math.max(2, brushSize * (1.8 - Math.min(1.2, speed / 20)));
+    } else {
+        drawCtx.strokeStyle = brushColor;
+        drawCtx.lineWidth = brushSize;
+    }
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(p1.x, p1.y);
+    drawCtx.lineTo(p2.x, p2.y);
+    drawCtx.stroke();
+    drawCtx.restore();
+}
+
+function floodFillAt(startX, startY, fillHex) {
+    const sx = Math.max(0, Math.min(canvasW - 1, Math.floor(startX)));
+    const sy = Math.max(0, Math.min(canvasH - 1, Math.floor(startY)));
+    const imgData = drawCtx.getImageData(0, 0, canvasW, canvasH);
+    const data = imgData.data;
+    const idx0 = (sy * canvasW + sx) * 4;
+    const sr = data[idx0], sg = data[idx0 + 1], sb = data[idx0 + 2], sa = data[idx0 + 3];
+
+    const tmp = document.createElement('canvas');
+    tmp.width = 1; tmp.height = 1;
+    const tctx = tmp.getContext('2d');
+    tctx.fillStyle = fillHex;
+    tctx.fillRect(0, 0, 1, 1);
+    const fc = tctx.getImageData(0, 0, 1, 1).data;
+    const fr = fc[0], fg = fc[1], fb = fc[2], fa = 255;
+
+    if (Math.abs(sr - fr) < 12 && Math.abs(sg - fg) < 12 && Math.abs(sb - fb) < 12) return;
+
+    const tol = 36;
+    const visited = new Uint8Array(canvasW * canvasH);
+    const stack = [sx, sy];
+    while (stack.length > 0) {
+        const y = stack.pop();
+        const x = stack.pop();
+        if (x < 0 || x >= canvasW || y < 0 || y >= canvasH) continue;
+        const p = y * canvasW + x;
+        if (visited[p]) continue;
+        const i = p * 4;
+        if (Math.abs(data[i] - sr) > tol || Math.abs(data[i + 1] - sg) > tol || Math.abs(data[i + 2] - sb) > tol || Math.abs(data[i + 3] - sa) > tol) {
+            continue;
+        }
+        visited[p] = 1;
+        data[i] = fr; data[i + 1] = fg; data[i + 2] = fb; data[i + 3] = fa;
+        stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+    }
+    drawCtx.putImageData(imgData, 0, 0);
+}
+
+function onPointerDown(e) {
+    if (memoryLocked) return;
+    e.preventDefault();
+    try { drawCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    const pt = getCanvasPoint(e);
+
+    if (activeMode === 'freehand' && activeTool === 'fill') {
+        floodFillAt(pt.x, pt.y, brushColor);
+        pushUndoState();
+        return;
+    }
+
+    drawingActive = true;
+    startPt = pt;
+    currentStroke = [pt];
+
+    if (activeMode === 'freehand' && ['line', 'circle', 'rect'].includes(activeTool)) {
+        shapeSnapshot = drawCtx.getImageData(0, 0, canvasW, canvasH);
+    } else {
+        drawSymmetricSegment(pt, { x: pt.x + 0.1, y: pt.y + 0.1 });
+    }
+}
+
+function onPointerMove(e) {
+    if (!drawingActive || memoryLocked) return;
+    e.preventDefault();
+    const pt = getCanvasPoint(e);
+
+    if (activeMode === 'freehand' && ['line', 'circle', 'rect'].includes(activeTool)) {
+        if (shapeSnapshot) drawCtx.putImageData(shapeSnapshot, 0, 0);
+        drawCtx.save();
+        drawCtx.strokeStyle = brushColor;
+        drawCtx.lineWidth = brushSize;
+        drawCtx.lineCap = 'round';
+        drawCtx.beginPath();
+        if (activeTool === 'line') {
+            drawCtx.moveTo(startPt.x, startPt.y);
+            drawCtx.lineTo(pt.x, pt.y);
+        } else if (activeTool === 'circle') {
+            const r = Math.hypot(pt.x - startPt.x, pt.y - startPt.y);
+            drawCtx.arc(startPt.x, startPt.y, r, 0, Math.PI * 2);
+        } else {
+            drawCtx.rect(startPt.x, startPt.y, pt.x - startPt.x, pt.y - startPt.y);
+        }
+        drawCtx.stroke();
+        drawCtx.restore();
+        currentStroke.push(pt);
+        return;
+    }
+
+    const prev = currentStroke[currentStroke.length - 1];
+    if (Math.hypot(pt.x - prev.x, pt.y - prev.y) >= 1.5) {
+        drawSymmetricSegment(prev, pt);
+        currentStroke.push(pt);
+    }
+}
+
+function onPointerUp(e) {
+    if (!drawingActive) return;
+    drawingActive = false;
+    shapeSnapshot = null;
+    if (currentStroke.length > 0) {
+        allStrokes.push(currentStroke);
+        pushUndoState();
+    }
+    currentStroke = [];
+}
+
+function redrawGuideOverlay() {
+    if (!guideCtx) return;
+    guideCtx.clearRect(0, 0, canvasW, canvasH);
+
+    // Optional studio grid
+    const gridMode = document.getElementById('nc-grid-select') ? document.getElementById('nc-grid-select').value : 'none';
+    if (gridMode !== 'none') {
+        guideCtx.save();
+        guideCtx.strokeStyle = darkPaper ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.12)';
+        guideCtx.lineWidth = 1;
+        if (gridMode === 'square') {
+            for (let x = 40; x < canvasW; x += 40) {
+                guideCtx.beginPath(); guideCtx.moveTo(x, 0); guideCtx.lineTo(x, canvasH); guideCtx.stroke();
+            }
+            for (let y = 40; y < canvasH; y += 40) {
+                guideCtx.beginPath(); guideCtx.moveTo(0, y); guideCtx.lineTo(canvasW, y); guideCtx.stroke();
+            }
+        } else if (gridMode === 'thirds') {
+            [1/3, 2/3].forEach(f => {
+                guideCtx.beginPath(); guideCtx.moveTo(canvasW * f, 0); guideCtx.lineTo(canvasW * f, canvasH); guideCtx.stroke();
+                guideCtx.beginPath(); guideCtx.moveTo(0, canvasH * f); guideCtx.lineTo(canvasW, canvasH * f); guideCtx.stroke();
+            });
+        } else if (gridMode === 'isometric') {
+            for (let x = -canvasH; x < canvasW + canvasH; x += 48) {
+                guideCtx.beginPath(); guideCtx.moveTo(x, 0); guideCtx.lineTo(x + canvasH * 0.58, canvasH); guideCtx.stroke();
+                guideCtx.beginPath(); guideCtx.moveTo(x, 0); guideCtx.lineTo(x - canvasH * 0.58, canvasH); guideCtx.stroke();
+            }
+        }
+        guideCtx.restore();
+    }
+
+    if (activeMode === 'freehand') return;
+
+    if (activeMode === 'trace') {
+        const ch = TRACE_CHALLENGES[roundIdx % TRACE_CHALLENGES.length];
+        drawGuideSegments(ch.segments(), 'rgba(56, 189, 248, 0.45)', [8, 7]);
+    } else if (activeMode === 'symmetry') {
+        const ch = SYMMETRY_CHALLENGES[roundIdx % SYMMETRY_CHALLENGES.length];
+        // Draw symmetry axis at x = 0.5
+        guideCtx.save();
+        guideCtx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+        guideCtx.lineWidth = 2;
+        guideCtx.setLineDash([6, 6]);
+        guideCtx.beginPath();
+        guideCtx.moveTo(canvasW * 0.5, 16);
+        guideCtx.lineTo(canvasW * 0.5, canvasH - 16);
+        guideCtx.stroke();
+        guideCtx.restore();
+        drawGuideSegments(ch.leftSegs(), '#c084fc', []);
+    } else if (activeMode === 'memory' && memoryLocked) {
+        const ch = MEMORY_CHALLENGES[roundIdx % MEMORY_CHALLENGES.length];
+        drawGuideSegments(ch.segments(), '#fbbf24', []);
+    }
+}
+
+function drawGuideSegments(segments, strokeColor, dashArr) {
+    guideCtx.save();
+    guideCtx.strokeStyle = strokeColor;
+    guideCtx.lineWidth = 4;
+    guideCtx.lineCap = 'round';
+    guideCtx.lineJoin = 'round';
+    guideCtx.setLineDash(dashArr || []);
+    segments.forEach(seg => {
+        if (seg.length === 0) return;
+        guideCtx.beginPath();
+        seg.forEach((p, idx) => {
+            const px = p.x * canvasW;
+            const py = p.y * canvasH;
+            if (idx === 0) guideCtx.moveTo(px, py);
+            else guideCtx.lineTo(px, py);
+        });
+        guideCtx.stroke();
+    });
+    guideCtx.restore();
+}
+
+function getTargetPointsForCurrentRound() {
+    if (activeMode === 'trace') {
+        const ch = TRACE_CHALLENGES[roundIdx % TRACE_CHALLENGES.length];
+        return ch.segments().flat();
+    }
+    if (activeMode === 'symmetry') {
+        const ch = SYMMETRY_CHALLENGES[roundIdx % SYMMETRY_CHALLENGES.length];
+        // Mirror left target points across x = 0.5
+        return ch.leftSegs().flat().map(p => ({ x: 1.0 - p.x, y: p.y }));
+    }
+    const ch = MEMORY_CHALLENGES[roundIdx % MEMORY_CHALLENGES.length];
+    return ch.segments().flat();
+}
+
+function loadCognitiveRound() {
+    clearDrawingCanvas();
+    document.getElementById('nc-debrief-box').style.display = 'none';
+    document.getElementById('nc-evaluate-btn').style.display = 'block';
+    document.getElementById('nc-next-btn').style.display = 'none';
+    document.getElementById('nc-memory-banner').style.display = 'none';
+
+    const totalRounds = activeMode === 'memory' ? MEMORY_CHALLENGES.length : 5;
+    let challengeName = '';
+    if (activeMode === 'trace') challengeName = TRACE_CHALLENGES[roundIdx].name;
+    else if (activeMode === 'symmetry') challengeName = SYMMETRY_CHALLENGES[roundIdx].name;
+    else challengeName = MEMORY_CHALLENGES[roundIdx].name;
+
+    document.getElementById('nc-prompt-title').textContent = `Round ${roundIdx + 1}/${totalRounds}: ${challengeName}`;
+
+    clearInterval(roundTimerHandle);
+    if (activeMode === 'memory') {
+        memoryLocked = true;
+        redrawGuideOverlay();
+        let msLeft = 4000;
+        const banner = document.getElementById('nc-memory-banner');
+        banner.style.display = 'block';
+        banner.textContent = `👀 Memorize shape: ${(msLeft / 1000).toFixed(1)}s`;
+        roundTimerHandle = setInterval(() => {
+            msLeft -= 100;
+            if (msLeft > 0) {
+                banner.textContent = `👀 Memorize shape: ${(msLeft / 1000).toFixed(1)}s`;
+            } else {
+                clearInterval(roundTimerHandle);
+                memoryLocked = false;
+                banner.textContent = '✏️ Draw from Visual Working Memory!';
+                redrawGuideOverlay();
+                startElapsedTimer();
+            }
+        }, 100);
+    } else {
+        memoryLocked = false;
+        redrawGuideOverlay();
+        startElapsedTimer();
+    }
+}
+
+function startElapsedTimer() {
+    roundStartMs = performance.now();
+    clearInterval(roundTimerHandle);
+    roundTimerHandle = setInterval(() => {
+        const sec = ((performance.now() - roundStartMs) / 1000).toFixed(1);
+        document.getElementById('nc-timer-val').textContent = sec + 's';
+    }, 100);
+}
+
+function computeDrawingMetrics() {
+    const targetPts = getTargetPointsForCurrentRound();
+    const drawnPts = allStrokes.flat().map(p => ({ x: p.nx, y: p.ny }));
+
+    if (drawnPts.length < 8) {
+        return { accuracy: 0, coverage: 0, steadiness: 0, score: 0, durationMs: Math.round(performance.now() - roundStartMs) };
+    }
+
+    // 1. Contour Accuracy: nearest distance from drawn point to target points
+    let distSum = 0;
+    drawnPts.forEach(dp => {
+        let minD = 999;
+        for (let i = 0; i < targetPts.length; i++) {
+            const tp = targetPts[i];
+            const d = Math.hypot(dp.x - tp.x, dp.y - tp.y);
+            if (d < minD) minD = d;
+        }
+        distSum += minD;
+    });
+    const avgDist = distSum / drawnPts.length;
+    const tol = activeMode === 'memory' ? 0.085 : 0.055;
+    const accuracy = Math.max(0, Math.min(100, 100 * Math.exp(-Math.max(0, avgDist - 0.008) / tol)));
+
+    // 2. Coverage: fraction of target points covered within threshold
+    const covThreshold = activeMode === 'memory' ? 0.085 : 0.065;
+    let covered = 0;
+    targetPts.forEach(tp => {
+        for (let i = 0; i < drawnPts.length; i++) {
+            const dp = drawnPts[i];
+            if (Math.hypot(tp.x - dp.x, tp.y - dp.y) <= covThreshold) {
+                covered++;
+                break;
+            }
+        }
+    });
+    const coverage = (covered / Math.max(targetPts.length, 1)) * 100;
+
+    // 3. Motor Steadiness: angular smoothness along strokes
+    let turnTotal = 0;
+    let turnCount = 0;
+    allStrokes.forEach(stroke => {
+        for (let i = 2; i < stroke.length; i++) {
+            const v1x = stroke[i - 1].x - stroke[i - 2].x;
+            const v1y = stroke[i - 1].y - stroke[i - 2].y;
+            const v2x = stroke[i].x - stroke[i - 1].x;
+            const v2y = stroke[i].y - stroke[i - 1].y;
+            const m1 = Math.hypot(v1x, v1y);
+            const m2 = Math.hypot(v2x, v2y);
+            if (m1 > 2 && m2 > 2) {
+                const cosA = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (m1 * m2)));
+                turnTotal += Math.acos(cosA);
+                turnCount++;
+            }
+        }
+    });
+    const avgTurn = turnCount > 0 ? turnTotal / turnCount : 0.4;
+    const steadiness = Math.max(20, Math.min(100, 100 - avgTurn * 36));
+
+    const score = Math.round(accuracy * 0.45 + coverage * 0.35 + steadiness * 0.20);
+    const durationMs = Math.max(500, Math.round(performance.now() - roundStartMs));
+    return {
+        accuracy: Math.round(accuracy * 10) / 10,
+        coverage: Math.round(coverage * 10) / 10,
+        steadiness: Math.round(steadiness * 10) / 10,
+        score: Math.max(0, Math.min(100, score)),
+        durationMs
+    };
+}
+
+function evaluateCurrentRound() {
+    if (memoryLocked) return;
+    clearInterval(roundTimerHandle);
+    const metrics = computeDrawingMetrics();
+    const totalRounds = activeMode === 'memory' ? MEMORY_CHALLENGES.length : 5;
+    let roundName = '';
+    if (activeMode === 'trace') roundName = TRACE_CHALLENGES[roundIdx].name;
+    else if (activeMode === 'symmetry') roundName = SYMMETRY_CHALLENGES[roundIdx].name;
+    else roundName = MEMORY_CHALLENGES[roundIdx].name;
+
+    // Reveal ground truth overlay for Memory/Symmetry comparison
+    if (activeMode === 'memory') {
+        drawGuideSegments(MEMORY_CHALLENGES[roundIdx].segments(), 'rgba(16, 185, 129, 0.75)', [6, 5]);
+    } else if (activeMode === 'symmetry') {
+        drawGuideSegments([getTargetPointsForCurrentRound()], 'rgba(16, 185, 129, 0.75)', [6, 5]);
+    }
+
+    roundResults.push({ name: roundName, ...metrics });
+    const avgScore = Math.round(roundResults.reduce((a, b) => a + b.score, 0) / roundResults.length);
+    document.getElementById('nc-running-score').textContent = avgScore;
+
+    const debrief = document.getElementById('nc-debrief-box');
+    debrief.style.display = 'block';
+    debrief.innerHTML = `
+        <div style="font-weight:800; color:${metrics.score >= 75 ? '#10b981' : '#f59e0b'}; margin-bottom:4px;">
+            ${metrics.score >= 85 ? '🌟 Precision Visuomotor Mastery!' : metrics.score >= 65 ? '👍 Solid Spatial Execution' : '🧭 Keep Refining Contour Alignment'}
+            — Round Score: ${metrics.score}/100
+        </div>
+        <div style="font-size:0.86rem; color:var(--text-secondary);">
+            Contour Accuracy: <strong>${metrics.accuracy}%</strong> • Figure Coverage: <strong>${metrics.coverage}%</strong> • Motor Steadiness: <strong>${metrics.steadiness}%</strong>
+        </div>
+    `;
+
+    if (window.LuminaAudio) {
+        if (metrics.score >= 70) LuminaAudio.playSuccess();
+        else LuminaAudio.playClick();
+    }
+
+    document.getElementById('nc-evaluate-btn').style.display = 'none';
+    const nextBtn = document.getElementById('nc-next-btn');
+    nextBtn.style.display = 'block';
+    nextBtn.textContent = (roundIdx + 1 < totalRounds) ? 'Next Challenge →' : 'View Cognitive Art Report →';
+}
+
+function advanceNextRound() {
+    const totalRounds = activeMode === 'memory' ? MEMORY_CHALLENGES.length : 5;
+    roundIdx++;
+    if (roundIdx < totalRounds) {
+        loadCognitiveRound();
+    } else {
+        finishScoredSession();
+    }
+}
+
+async function finishScoredSession() {
+    clearInterval(roundTimerHandle);
+    const n = Math.max(roundResults.length, 1);
+    const avgScore = Math.round(roundResults.reduce((s, r) => s + r.score, 0) / n);
+    const avgAcc = Math.round((roundResults.reduce((s, r) => s + r.accuracy, 0) / n) * 10) / 10;
+    const avgCov = Math.round((roundResults.reduce((s, r) => s + r.coverage, 0) / n) * 10) / 10;
+    const avgStead = Math.round((roundResults.reduce((s, r) => s + r.steadiness, 0) / n) * 10) / 10;
+    const totalDur = roundResults.reduce((s, r) => s + r.durationMs, 0);
+    const snapshot = createMergedPreviewDataUrl();
+
+    await submitDrawingToServer({
+        mode: activeMode,
+        title: `NeuroCanvas ${activeMode.toUpperCase()} Calibration: ${avgScore}%`,
+        score: avgScore,
+        accuracy: avgAcc,
+        coverage: avgCov,
+        steadiness: avgStead,
+        duration_ms: totalDur,
+        image_data: snapshot
+    }, snapshot);
+}
+
+async function submitFreehandArtwork() {
+    const titleInp = document.getElementById('nc-art-title');
+    const title = (titleInp && titleInp.value.trim()) ? titleInp.value.trim() : 'NeuroCanvas Sovereign Artwork';
+    const snapshot = createMergedPreviewDataUrl();
+    const strokeScore = Math.min(98, 72 + Math.min(26, allStrokes.length * 2));
+
+    await submitDrawingToServer({
+        mode: 'freehand',
+        title: title,
+        score: strokeScore,
+        accuracy: 95.0,
+        coverage: 100.0,
+        steadiness: 92.0,
+        duration_ms: 60000,
+        image_data: snapshot
+    }, snapshot);
+}
+
+function createMergedPreviewDataUrl() {
+    const tmp = document.createElement('canvas');
+    tmp.width = 480;
+    tmp.height = 360;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(drawCanvas, 0, 0, 480, 360);
+    return tmp.toDataURL('image/png');
+}
+
+function downloadArtworkPNG() {
+    const url = drawCanvas.toDataURL('image/png');
+    const fname = `lumina-neurocanvas-${Date.now()}.png`;
+    if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.saveBase64Png === 'function') {
+        window.LuminaAndroidBridge.saveBase64Png(url, fname);
+        if (window.LuminaAudio) LuminaAudio.playClick();
+        return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (window.LuminaAudio) LuminaAudio.playClick();
+}
+
+async function submitDrawingToServer(payload, previewUrl) {
+    document.getElementById('nc-studio-screen').style.display = 'none';
+    document.getElementById('nc-results-screen').style.display = 'block';
+    document.getElementById('nc-res-preview').src = previewUrl;
+    document.getElementById('nc-res-score').textContent = payload.score;
+    document.getElementById('nc-res-acc').textContent = payload.accuracy + '%';
+    document.getElementById('nc-res-stead').textContent = payload.steadiness + '%';
+
+    const bd = document.getElementById('nc-round-breakdown');
+    bd.innerHTML = roundResults.map((r, i) => `
+        <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div><strong>#${i+1} ${r.name}</strong><div style="font-size:0.78rem; color:var(--muted);">Acc: ${r.accuracy}% • Cov: ${r.coverage}% • Stead: ${r.steadiness}%</div></div>
+            <span style="font-weight:900; color:${r.score >= 75 ? '#10b981' : '#f59e0b'};">${r.score}/100</span>
+        </div>
+    `).join('');
+
+    let feedback = '🎨 Creative & Visuomotor Milestone Recorded!';
+    if (payload.mode !== 'freehand') {
+        if (payload.score >= 85) feedback = '🏆 Master Visuomotor Architect! Exceptional hand-eye precision and spatial fidelity.';
+        else if (payload.score >= 70) feedback = '🌟 Advanced Spatial Control! Strong contour accuracy and smooth motor trajectories.';
+        else feedback = '🌱 Developing Visuomotor Coordination. Slow, deliberate strokes raise accuracy and steadiness.';
+    }
+    document.getElementById('nc-res-feedback').textContent = feedback;
+
+    if (window.LuminaAudio) LuminaAudio.playFanfare();
+    if (window.LuminaConfetti && payload.score >= 75) LuminaConfetti();
+
+    latestScoreSummary = payload;
+    try {
+        const res = await fetch('/api/drawing/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        document.getElementById('nc-res-xp').textContent = '+' + (data.xp_earned || 0);
+        if (data.history_id) latestHistoryId = data.history_id;
+        if (data.artwork_url) latestArtworkUrl = data.artwork_url;
+    } catch (e) {
+        document.getElementById('nc-res-xp').textContent = '+0';
+    }
+}
+
+async function publishDrawingShowcase() {
+    const btn = document.getElementById('nc-showcase-btn');
+    if (!latestHistoryId) {
+        alert('Log in to publish your verified NeuroCanvas artwork to the School Showcase!');
+        return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Publishing...';
+    try {
+        const res = await fetch('/showcase/post', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                history_id: latestHistoryId,
+                media_url: latestArtworkUrl || '',
+                content: `Created in NeuroCanvas (${latestScoreSummary.mode || 'studio'} mode) with ${latestScoreSummary.accuracy || 90}% visuomotor precision!`
+            })
+        });
+        const d = await res.json();
+        if (d.success || d.post_id) {
+            btn.textContent = '✅ Artwork Published!';
+            btn.style.background = '#10b981';
+            btn.style.color = '#fff';
+        } else {
+            btn.textContent = d.error || 'Already Published';
+        }
+    } catch (e) {
+        btn.disabled = false;
+        btn.textContent = '🌟 Publish Artwork to Showcase';
+    }
+}
+
+async function loadDrawingLeaderboard() {
+    try {
+        const res = await fetch('/api/arena/drawing/leaderboard');
+        const data = await res.json();
+        const box = document.getElementById('nc-cohort-leaders');
+        if (!data.leaders || data.leaders.length === 0) {
+            box.textContent = 'Be the first artist in your school to set a NeuroCanvas Visuomotor record!';
+            return;
+        }
+        box.innerHTML = data.leaders.map(l => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:0.9rem;">
+                <div>
+                    <span style="font-weight:800; color:#f59e0b; width:20px; display:inline-block;">#${l.rank}</span>
+                    <strong style="color:var(--text);">${l.fullname}</strong>
+                </div>
+                <span style="color:#ec4899; font-weight:700;">${l.metric}</span>
+            </div>
+        `).join('');
+    } catch (e) {}
+}
+
+document.addEventListener('DOMContentLoaded', loadDrawingLeaderboard);
+</script>
+{% endblock %}

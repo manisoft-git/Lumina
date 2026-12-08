@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.manisoft.lumina'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.manisoft.lumina"
+        minSdk 21
+        targetSdk 34
+        versionCode 600
+        versionName "6.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("LUMINA_KEYSTORE_PATH") ?: "lumina-release.jks"
+            def ksFile = file(ksPath)
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword System.getenv("LUMINA_KEYSTORE_PASS") ?: "lumina2026"
+                keyAlias System.getenv("LUMINA_KEY_ALIAS") ?: "lumina"
+                keyPassword System.getenv("LUMINA_KEY_PASS") ?: "lumina2026"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (file(System.getenv("LUMINA_KEYSTORE_PATH") ?: "lumina-release.jks").exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            debuggable true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    // Pure Android SDK WebView shell — zero external AAR bloat
+}

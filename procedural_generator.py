@@ -278,3 +278,95 @@ def generate_procedural_pattern(tier=1):
         "category": "Inductive Logic (Procedural)",
         "tier": tier
     }
+
+
+def generate_procedural_logic(tier=1):
+    """Generates randomized Boolean logic gate evaluation problems."""
+    tier = max(1, min(3, int(tier)))
+    a = random.randint(0, 1)
+    b = random.randint(0, 1)
+    c = random.randint(0, 1)
+
+    templates = [
+        {
+            "expr": "(A AND B) XOR C",
+            "fn": lambda x, y, z: (x & y) ^ z,
+            "explain": lambda x, y, z, res: f"Step 1: (A AND B) = ({x} AND {y}) = {x & y}. Step 2: {x & y} XOR {z} = {res}."
+        },
+        {
+            "expr": "(A OR B) AND (NOT C)",
+            "fn": lambda x, y, z: (x | y) & (1 - z),
+            "explain": lambda x, y, z, res: f"Step 1: (A OR B) = ({x} OR {y}) = {x | y}. Step 2: NOT C = {1 - z}. Step 3: {x | y} AND {1 - z} = {res}."
+        },
+        {
+            "expr": "(A XOR B) OR C",
+            "fn": lambda x, y, z: (x ^ y) | z,
+            "explain": lambda x, y, z, res: f"Step 1: (A XOR B) = ({x} XOR {y}) = {x ^ y}. Step 2: {x ^ y} OR {z} = {res}."
+        },
+        {
+            "expr": "NOT(A AND B) AND (B OR C)",
+            "fn": lambda x, y, z: (1 - (x & y)) & (y | z),
+            "explain": lambda x, y, z, res: f"Step 1: NAND(A,B) = {1 - (x & y)}. Step 2: (B OR C) = {y | z}. Output = {res}."
+        },
+    ]
+    item = random.choice(templates)
+    out = item["fn"](a, b, c)
+    q = f"Given inputs A={a}, B={b}, C={c}, what is the output of:  {item['expr']}?"
+    options = ["1 (HIGH / TRUE)", "0 (LOW / FALSE)", "Undefined Floating State", "Oscillating Feedback"]
+    correct_idx = 0 if out == 1 else 1
+    return {
+        "question": q,
+        "options": options,
+        "ans": correct_idx,
+        "correct_val": options[correct_idx],
+        "explanation": item["explain"](a, b, c, out),
+        "category": "Boolean Logic (Procedural)",
+        "tier": tier
+    }
+
+
+def generate_procedural_cipher(tier=1):
+    """Generates randomized Caesar, Atbash, and Binary/ASCII cipher puzzles."""
+    tier = max(1, min(3, int(tier)))
+    words = [
+        "LUMINA", "NEURAL", "CIPHER", "LOGIC", "PRISM",
+        "VECTOR", "SPARK", "ORBIT", "KERNEL", "BINARY",
+        "MATRIX", "SYNTAX", "QUARTZ", "APEX", "BEACON"
+    ]
+    target = random.choice(words)
+    distractors = random.sample([w for w in words if w != target], 3)
+    mode = random.choice(["caesar", "atbash", "a1z26", "binary"])
+
+    if mode == "caesar":
+        shift = random.randint(2, 9)
+        encoded = "".join(chr(((ord(ch) - 65 + shift) % 26) + 65) for ch in target)
+        q = f"Decrypt the Caesar Cipher (each letter shifted +{shift} forward):  \"{encoded}\""
+        exp = f"Shift each letter backward by -{shift}: {encoded} → {target}."
+    elif mode == "atbash":
+        encoded = "".join(chr(90 - (ord(ch) - 65)) for ch in target)
+        q = f"Decrypt the Atbash Mirror Cipher (A↔Z, B↔Y, C↔X...):  \"{encoded}\""
+        exp = f"Mirror each letter across the alphabet (A=Z, B=Y): {encoded} → {target}."
+    elif mode == "a1z26":
+        encoded = "-".join(str(ord(ch) - 64) for ch in target)
+        q = f"Decode this A1Z26 numeric cryptogram (A=1, B=2, ..., Z=26):  {encoded}"
+        exp = f"Map each number back to its 1-indexed alphabet letter: {encoded} → {target}."
+    else:
+        short_word = target[:4]
+        target = short_word
+        distractors = random.sample([w[:4] for w in words if w[:4] != target], 3)
+        encoded = " ".join(format(ord(ch), "08b") for ch in short_word)
+        q = f"Decode this 8-bit ASCII binary stream (A=65=01000001):  {encoded}"
+        exp = f"Convert each 8-bit byte to decimal ASCII (65='A', 66='B'...): {encoded} → {short_word}."
+
+    options = [target] + distractors
+    random.shuffle(options)
+    correct_idx = options.index(target)
+    return {
+        "question": q,
+        "options": options,
+        "ans": correct_idx,
+        "correct_val": target,
+        "explanation": exp,
+        "category": "Cryptography (Procedural)",
+        "tier": tier
+    }

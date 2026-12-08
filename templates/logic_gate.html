@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+{% block title %}LogicGate — Boolean Circuits & Deductive Lab | Lumina{% endblock %}
+{% block head %}
+<style>
+.lg-container { max-width: 880px; margin: 20px auto 48px; padding: 0 16px; }
+.lg-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+    position: relative;
+    overflow: hidden;
+}
+.lg-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #38bdf8, #10b981, #a855f7);
+}
+.lg-circuit-stage {
+    background: #090d16;
+    border: 2px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 20px;
+    margin: 18px 0;
+}
+.lg-switch-row {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+.lg-switch-btn {
+    min-width: 110px;
+    min-height: 56px;
+    border-radius: 12px;
+    border: 2px solid #475569;
+    background: #0f172a;
+    color: #94a3b8;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.lg-switch-btn.on {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+}
+.lg-gate-pill {
+    display: inline-block;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-family: var(--font-mono);
+    font-weight: 900;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid #38bdf8;
+    color: #38bdf8;
+    margin: 6px;
+}
+.lg-output-bulb {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 1.15rem;
+    font-weight: 900;
+    border: 2px solid #475569;
+    background: #0f172a;
+    color: #94a3b8;
+    transition: all 0.2s ease;
+}
+.lg-output-bulb.high {
+    border-color: #fbbf24;
+    background: rgba(251, 191, 36, 0.2);
+    color: #fde047;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.4);
+}
+.lg-explain {
+    background: rgba(56, 189, 248, 0.08);
+    border-left: 4px solid #38bdf8;
+    border-radius: 10px;
+    padding: 14px;
+    margin-top: 14px;
+    display: none;
+    text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lg-container">
+    <div class="lg-card">
+        <div id="lg-start" style="text-align:center; padding:12px 6px;">
+            <div style="font-size:3.4rem; margin-bottom:10px;">🔌</div>
+            <h1 style="font-size:2.1rem; font-weight:900; margin-bottom:8px;">LogicGate Boolean Circuit Lab</h1>
+            <p style="color:var(--muted); max-width:640px; margin:0 auto 22px; line-height:1.6;">
+                Synthesize digital logic and silicon hardware reasoning! Toggle binary inputs (0/1) across multi-gate AND, OR, XOR, NAND, and NOR circuits to activate the exact target truth signal.
+            </p>
+            <div style="display:flex; justify-content:center; gap:16px; margin-bottom:24px; flex-wrap:wrap;">
+                <div style="background:var(--surface2); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">CIRCUITS</div>
+                    <div style="font-size:1.3rem; font-weight:800; color:#38bdf8;">8 Progressive</div>
+                </div>
+                <div style="background:var(--surface2); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">GATES</div>
+                    <div style="font-size:1.3rem; font-weight:800; color:#10b981;">AND/OR/XOR/NAND</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="startLogicGate()" style="padding:14px 38px; font-size:1.1rem; font-weight:800; border-radius:12px; background:linear-gradient(135deg,#38bdf8,#10b981); color:#000;">
+                Enter Circuit Lab 🔌
+            </button>
+            <div style="background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:18px; max-width:480px; margin:24px auto 0; text-align:left;">
+                <div style="font-weight:800; font-size:0.95rem; color:#f59e0b; margin-bottom:8px;">🏆 Top Circuit Architects</div>
+                <div id="lg-leaders" style="color:var(--muted); font-size:0.88rem;">Loading leaderboard...</div>
+            </div>
+        </div>
+
+        <div id="lg-game" style="display:none; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <span style="background:#38bdf8; color:#000; font-weight:900; padding:4px 10px; border-radius:10px; font-size:0.75rem;">ARENA 20</span>
+                    <span id="lg-counter" style="margin-left:8px; font-weight:700; color:var(--muted);">Circuit 1/8</span>
+                </div>
+                <div style="font-weight:800; color:#10b981;">Solved: <span id="lg-score">0</span></div>
+            </div>
+
+            <div id="lg-goal" style="font-size:1.15rem; font-weight:800; color:#fbbf24; margin-bottom:8px;"></div>
+            <div id="lg-expr" style="font-family:var(--font-mono); font-size:1.25rem; font-weight:900; color:#38bdf8;"></div>
+
+            <div class="lg-circuit-stage">
+                <div style="font-size:0.75rem; text-transform:uppercase; color:var(--muted); font-weight:800; margin-bottom:10px;">Tap Input Switches to Toggle 0 / 1</div>
+                <div class="lg-switch-row" id="lg-switches"></div>
+                <div id="lg-gate-trace" style="margin:12px 0;"></div>
+                <div style="margin-top:14px;">
+                    <div class="lg-output-bulb" id="lg-bulb">OUTPUT: 0 (LOW)</div>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button type="button" id="lg-verify-btn" class="btn btn-primary" onclick="verifyCircuit()" style="min-height:46px; padding:0 28px; font-weight:800;">⚡ Test &amp; Lock Signal</button>
+                <button type="button" id="lg-next-btn" class="btn btn-primary" onclick="nextCircuit()" style="display:none; min-height:46px; padding:0 28px; font-weight:800; background:#10b981; color:#000;">Next Circuit →</button>
+            </div>
+            <div class="lg-explain" id="lg-explain"></div>
+        </div>
+
+        <div id="lg-results" style="display:none; text-align:center; padding:16px 8px;">
+            <div style="font-size:3.5rem; margin-bottom:8px;">⚡</div>
+            <h2 style="font-size:2rem; font-weight:900; margin-bottom:6px;">LogicGate Lab Complete!</h2>
+            <p id="lg-res-msg" style="color:var(--muted); margin-bottom:20px;"></p>
+            <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; max-width:360px; margin:0 auto 24px;">
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">CIRCUITS SOLVED</div>
+                    <div id="lg-res-score" style="font-size:1.7rem; font-weight:900; color:#38bdf8;">0/8</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">XP AWARDED</div>
+                    <div id="lg-res-xp" style="font-size:1.7rem; font-weight:900; color:#fbbf24;">+0</div>
+                </div>
+            </div>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" onclick="startLogicGate()">🔄 Play Again</button>
+                <button type="button" id="lg-showcase-btn" class="btn btn-secondary" onclick="publishLogicShowcase()" style="background:#f472b6; color:#000; font-weight:800;">🌟 Post to Showcase</button>
+                <a href="{{ url_for('games_hub') }}" class="btn btn-secondary">🎮 Games Hub</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const CIRCUITS = [
+    {
+        expr: 'A AND B',
+        goalText: 'Produce OUTPUT = 1 (HIGH) using the AND gate.',
+        target: 1,
+        init: { A: 0, B: 1 },
+        lock: ['B'],
+        evalFn: (v) => v.A & v.B,
+        traceFn: (v) => [`AND(${v.A}, ${v.B}) → ${v.A & v.B}`],
+        explain: 'An AND gate outputs 1 only when BOTH inputs A and B are 1.'
+    },
+    {
+        expr: 'A XOR B',
+        goalText: 'Produce OUTPUT = 1 (HIGH) while B is locked at 1.',
+        target: 1,
+        init: { A: 1, B: 1 },
+        lock: ['B'],
+        evalFn: (v) => v.A ^ v.B,
+        traceFn: (v) => [`XOR(${v.A}, ${v.B}) → ${v.A ^ v.B}`],
+        explain: 'XOR (Exclusive OR) outputs 1 when inputs DIFFER (A=0, B=1).'
+    },
+    {
+        expr: 'NOT(A OR B)',
+        goalText: 'Activate this NOR circuit to produce OUTPUT = 1.',
+        target: 1,
+        init: { A: 1, B: 0 },
+        lock: [],
+        evalFn: (v) => (v.A | v.B) ? 0 : 1,
+        traceFn: (v) => [`OR(${v.A}, ${v.B}) = ${v.A | v.B}`, `NOT(${v.A | v.B}) → ${(v.A | v.B) ? 0 : 1}`],
+        explain: 'NOR outputs 1 only when ALL inputs are 0.'
+    },
+    {
+        expr: '(A AND B) XOR C',
+        goalText: 'Produce OUTPUT = 1 while B=1 and C=1 are locked.',
+        target: 1,
+        init: { A: 1, B: 1, C: 1 },
+        lock: ['B', 'C'],
+        evalFn: (v) => (v.A & v.B) ^ v.C,
+        traceFn: (v) => [`(A AND B) = ${v.A & v.B}`, `${v.A & v.B} XOR ${v.C} → ${(v.A & v.B) ^ v.C}`],
+        explain: 'With C=1, XOR needs (A AND B) = 0, so setting A=0 gives 0 XOR 1 = 1.'
+    },
+    {
+        expr: '(A XOR B) AND C',
+        goalText: 'Produce OUTPUT = 1 when A is locked at 1.',
+        target: 1,
+        init: { A: 1, B: 1, C: 0 },
+        lock: ['A'],
+        evalFn: (v) => (v.A ^ v.B) & v.C,
+        traceFn: (v) => [`(${v.A} XOR ${v.B}) = ${v.A ^ v.B}`, `${v.A ^ v.B} AND ${v.C} → ${(v.A ^ v.B) & v.C}`],
+        explain: 'Set B=0 so (1 XOR 0) = 1, and C=1 so 1 AND 1 = 1.'
+    },
+    {
+        expr: 'NAND(A, B) AND (B OR C)',
+        goalText: 'Make this 2-stage gate output 1 while B is locked at 1.',
+        target: 1,
+        init: { A: 1, B: 1, C: 0 },
+        lock: ['B'],
+        evalFn: (v) => ((v.A & v.B) ? 0 : 1) & (v.B | v.C),
+        traceFn: (v) => [`NAND(${v.A},${v.B}) = ${(v.A & v.B) ? 0 : 1}`, `(${v.B} OR ${v.C}) = ${v.B | v.C}`],
+        explain: 'With B=1, (B OR C) is 1; set A=0 so NAND(0,1) = 1.'
+    },
+    {
+        expr: 'HALF-ADDER CARRY & SUM: (A AND B) AND NOT(A XOR B)',
+        goalText: 'Make BOTH A=1 and B=1 match so output = 1 (Carry=1, Sum=0).',
+        target: 1,
+        init: { A: 0, B: 1 },
+        lock: [],
+        evalFn: (v) => (v.A & v.B) & ((v.A ^ v.B) ? 0 : 1),
+        traceFn: (v) => [`Carry=(${v.A}&${v.B})=${v.A&v.B}`, `NOT Sum=${(v.A^v.B)?0:1}`],
+        explain: 'Only A=1, B=1 yields Carry=1 and Sum=0 (NOT Sum = 1).'
+    },
+    {
+        expr: '((A OR B) XOR C) AND (NOT A)',
+        goalText: 'Produce OUTPUT = 1 with C locked at 0.',
+        target: 1,
+        init: { A: 1, B: 0, C: 0 },
+        lock: ['C'],
+        evalFn: (v) => ((v.A | v.B) ^ v.C) & (1 - v.A),
+        traceFn: (v) => [`(${v.A} OR ${v.B}) XOR ${v.C} = ${(v.A|v.B)^v.C}`, `NOT A = ${1-v.A}`],
+        explain: 'NOT A requires A=0. Then (0 OR B) XOR 0 requires B=1.'
+    }
+];
+
+let cIdx = 0;
+let cScore = 0;
+let currentInputs = {};
+let cAnswered = false;
+let latestHistoryId = null;
+
+function startLogicGate() {
+    cIdx = 0;
+    cScore = 0;
+    latestHistoryId = null;
+    document.getElementById('lg-score').textContent = '0';
+    document.getElementById('lg-start').style.display = 'none';
+    document.getElementById('lg-results').style.display = 'none';
+    document.getElementById('lg-game').style.display = 'block';
+    if (window.LuminaAudio) LuminaAudio.gameStart();
+    loadCircuit();
+}
+
+function loadCircuit() {
+    cAnswered = false;
+    const c = CIRCUITS[cIdx];
+    currentInputs = { ...c.init };
+    document.getElementById('lg-counter').textContent = `Circuit ${cIdx + 1}/${CIRCUITS.length}`;
+    document.getElementById('lg-goal').textContent = c.goalText;
+    document.getElementById('lg-expr').textContent = c.expr;
+    document.getElementById('lg-explain').style.display = 'none';
+    document.getElementById('lg-verify-btn').style.display = 'inline-block';
+    document.getElementById('lg-next-btn').style.display = 'none';
+    renderSwitches();
+    updateCircuitState();
+}
+
+function renderSwitches() {
+    const c = CIRCUITS[cIdx];
+    const row = document.getElementById('lg-switches');
+    row.innerHTML = '';
+    Object.keys(currentInputs).forEach(k => {
+        const locked = c.lock.includes(k);
+        const val = currentInputs[k];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lg-switch-btn' + (val ? ' on' : '');
+        btn.disabled = locked || cAnswered;
+        btn.innerHTML = `${k} = ${val}${locked ? ' 🔒' : ''}`;
+        btn.onclick = () => {
+            if (cAnswered || locked) return;
+            currentInputs[k] = currentInputs[k] ? 0 : 1;
+            if (window.LuminaAudio) LuminaAudio.playClick();
+            renderSwitches();
+            updateCircuitState();
+        };
+        row.appendChild(btn);
+    });
+}
+
+function updateCircuitState() {
+    const c = CIRCUITS[cIdx];
+    const out = c.evalFn(currentInputs);
+    document.getElementById('lg-gate-trace').innerHTML = c.traceFn(currentInputs).map(t => `<span class="lg-gate-pill">${t}</span>`).join('');
+    const bulb = document.getElementById('lg-bulb');
+    bulb.textContent = out ? 'OUTPUT: 1 (HIGH ⚡)' : 'OUTPUT: 0 (LOW)';
+    bulb.classList.toggle('high', out === 1);
+}
+
+function verifyCircuit() {
+    if (cAnswered) return;
+    cAnswered = true;
+    const c = CIRCUITS[cIdx];
+    const out = c.evalFn(currentInputs);
+    const ok = (out === c.target);
+    if (ok) {
+        cScore++;
+        document.getElementById('lg-score').textContent = cScore;
+        if (window.LuminaAudio) LuminaAudio.playSuccess();
+    } else {
+        if (window.LuminaAudio) LuminaAudio.keyWrong();
+    }
+    const exp = document.getElementById('lg-explain');
+    exp.style.display = 'block';
+    exp.innerHTML = `<strong>${ok ? '✅ Logic Verified!' : '❌ Signal Mismatch:'}</strong> ${c.explain}`;
+    document.getElementById('lg-verify-btn').style.display = 'none';
+    document.getElementById('lg-next-btn').style.display = 'inline-block';
+    document.getElementById('lg-next-btn').textContent = cIdx + 1 < CIRCUITS.length ? 'Next Circuit →' : 'View Circuit Report →';
+    renderSwitches();
+}
+
+function nextCircuit() {
+    cIdx++;
+    if (cIdx < CIRCUITS.length) loadCircuit();
+    else finishLogicGate();
+}
+
+async function finishLogicGate() {
+    document.getElementById('lg-game').style.display = 'none';
+    document.getElementById('lg-results').style.display = 'block';
+    document.getElementById('lg-res-score').textContent = `${cScore}/${CIRCUITS.length}`;
+    document.getElementById('lg-res-msg').textContent = cScore >= 7
+        ? '🏆 Silicon Logic Architect! Outstanding Boolean algebra and multi-gate reasoning.'
+        : '🔌 Strong Foundation in Digital Circuits! Review truth tables to achieve 100% signal accuracy.';
+    if (window.LuminaAudio) LuminaAudio.playFanfare();
+    if (window.LuminaConfetti && cScore >= 6) LuminaConfetti();
+
+    try {
+        const res = await fetch('/api/logic_gate/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ score: cScore, total: CIRCUITS.length })
+        });
+        const d = await res.json();
+        document.getElementById('lg-res-xp').textContent = '+' + (d.xp_earned || 0);
+        if (d.history_id) latestHistoryId = d.history_id;
+    } catch (e) {}
+}
+
+async function publishLogicShowcase() {
+    const btn = document.getElementById('lg-showcase-btn');
+    if (!latestHistoryId) return;
+    btn.disabled = true;
+    const res = await fetch('/showcase/post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ history_id: latestHistoryId, content: `Solved ${cScore}/${CIRCUITS.length} multi-stage Boolean circuits in LogicGate Lab!` })
+    });
+    const d = await res.json();
+    btn.textContent = d.success ? '✅ Posted!' : (d.error || 'Posted');
+}
+
+async function loadLeaders() {
+    try {
+        const r = await fetch('/api/arena/logic_gate/leaderboard');
+        const d = await r.json();
+        const el = document.getElementById('lg-leaders');
+        if (!d.leaders || d.leaders.length === 0) { el.textContent = 'Be the first Circuit Architect on the board!'; return; }
+        el.innerHTML = d.leaders.map(l => `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);"><span><strong style="color:#f59e0b;">#${l.rank}</strong> ${l.fullname}</span><span style="color:#38bdf8; font-weight:700;">${l.metric}</span></div>`).join('');
+    } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', loadLeaders);
+</script>
+{% endblock %}

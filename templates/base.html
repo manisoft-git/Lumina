@@ -87,12 +87,19 @@
                                 <div class="item-desc">3-leg daily streak & weakness calibrator</div>
                             </div>
                         </a>
+                        <a href="{{ url_for('drawing_studio_arena') }}" class="nav-dropdown-item">
+                            <span class="item-icon">🎨</span>
+                            <div>
+                                <div class="item-title">NeuroCanvas Drawing Area</div>
+                                <div class="item-desc">Visuomotor trace, symmetry &amp; art studio</div>
+                            </div>
+                        </a>
                         <div class="nav-divider"></div>
                         <a href="{{ url_for('games_hub') }}" class="nav-dropdown-item">
                             <span class="item-icon">🎮</span>
                             <div>
-                                <div class="item-title">All 17 Cognitive Arenas</div>
-                                <div class="item-desc">Chess, Math, GeoQuest, 3D Spatial, ChronoLogix, NeuroBeat</div>
+                                <div class="item-title">All 21 Cognitive Arenas</div>
+                                <div class="item-desc">NeuroCanvas, NeuroFocus, LogicGate, CipherQuest &amp; more</div>
                             </div>
                         </a>
                         <a href="{{ url_for('tournament_list') }}" class="nav-dropdown-item">
@@ -306,6 +313,15 @@
             { title: "Sudoku Deductive Grid", category: "Play & Compete", icon: "🔢", url: "{{ url_for('sudoku_arena') }}", badge: "Logic" },
             { title: "African & Global GeoQuest", category: "Play & Compete", icon: "🌍", url: "{{ url_for('geo_quest_arena') }}", badge: "Geography" },
             { title: "English Grammar & Syntax Scalpel", category: "Play & Compete", icon: "✒️", url: "{{ url_for('grammar_scalpel_arena') }}", badge: "Grammar & Concord" },
+            { title: "Spatial 3D Mental Rotation", category: "Play & Compete", icon: "🧊", url: "{{ url_for('spatial_rotation_arena') }}", badge: "3D Spatial" },
+            { title: "ChronoLogix Timeline", category: "Play & Compete", icon: "⏳", url: "{{ url_for('chronologix_arena') }}", badge: "Chronology" },
+            { title: "NeuroBeat Auditory Span", category: "Play & Compete", icon: "🎵", url: "{{ url_for('neurobeat_arena') }}", badge: "Acoustic" },
+            { title: "NeuroCanvas Drawing Studio", category: "Play & Compete", icon: "🎨", url: "{{ url_for('drawing_studio_arena') }}", badge: "Visuomotor & Art" },
+            { title: "NeuroFocus Executive Attention", category: "Play & Compete", icon: "🎯", url: "{{ url_for('neurofocus_arena') }}", badge: "Stroop Control" },
+            { title: "LogicGate Boolean Circuits", category: "Play & Compete", icon: "🔌", url: "{{ url_for('logic_gate_arena') }}", badge: "Digital Logic" },
+            { title: "CipherQuest Cryptography", category: "Play & Compete", icon: "🔐", url: "{{ url_for('cipher_quest_arena') }}", badge: "Cryptanalysis" },
+            { title: "Daily Cognitive Triad", category: "Play & Compete", icon: "🔥", url: "{{ url_for('daily_triad') }}", badge: "Daily Streak" },
+            { title: "Classroom Battle Royale", category: "Play & Compete", icon: "⚔️", url: "{{ url_for('battle_royale_host') }}", badge: "Live Stadium" },
             { title: "Tournaments Bracket", category: "Play & Compete", icon: "🏆", url: "{{ url_for('tournament_list') }}", badge: "Bracket" },
             { title: "7-Axis Talent Profile", category: "Talent & Growth", icon: "🎯", url: "{{ url_for('talent_profile_page') }}", badge: "LTI Radar" },
             { title: "Performance Analytics", category: "Talent & Growth", icon: "📊", url: "{{ url_for('analytics') }}", badge: "Telemetry" },
@@ -456,15 +472,6 @@
         });
     </script>
     {% block scripts %}{% endblock %}
-<script>
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/static/sw.js').then(reg => {
-            console.log('[PWA] Service worker registered');
-        }).catch(err => {
-            console.log('[PWA] Service worker failed:', err);
-        });
-    }
-    </script>
     <!-- Global System Broadcast Banner -->
     <div id="system-broadcast-banner" style="display:none; position:fixed; top:0; left:0; right:0; z-index:99999; background:linear-gradient(90deg, #0ea5e9, #6366f1); color:#fff; padding:12px 20px; font-family:monospace; box-shadow:0 4px 20px rgba(0,0,0,0.4); text-align:center; animation:slideDown 0.4s ease;">
         <span id="broadcast-icon" style="margin-right:8px; font-size:1.2rem;">⚡</span>

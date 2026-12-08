@@ -568,6 +568,7 @@
     <!-- Category Filter Pills -->
     <div class="filter-pills">
         <a href="{{ url_for('showcase_feed', filter='all') }}" class="filter-pill {% if current_filter == 'all' %}active{% endif %}">🔥 All Achievements</a>
+        <a href="{{ url_for('showcase_feed', filter='visual_art') }}" class="filter-pill {% if current_filter == 'visual_art' %}active{% endif %}">🎨 Visual Art</a>
         <a href="{{ url_for('showcase_feed', filter='typing_record') }}" class="filter-pill {% if current_filter == 'typing_record' %}active{% endif %}">⚡ Typing Records</a>
         <a href="{{ url_for('showcase_feed', filter='cognitive_talent') }}" class="filter-pill {% if current_filter == 'cognitive_talent' %}active{% endif %}">🧠 Cognitive & Talent</a>
         <a href="{{ url_for('showcase_feed', filter='chess_win') }}" class="filter-pill {% if current_filter == 'chess_win' %}active{% endif %}">♟️ Chess & Strategy</a>
@@ -585,11 +586,12 @@
                     <video class="reel-media-video" src="{{ p[5] }}" loop muted playsinline></video>
                     <button class="video-audio-toggle" onclick="toggleAudio(this)" title="Toggle Audio">🔇</button>
                 {% elif p[5] %}
-                    <img class="reel-media-img" src="{{ p[5] }}" alt="{{ p[2] }}" loading="lazy">
+                    <img class="reel-media-img" src="{{ p[5] }}" alt="{{ p[2] }}" loading="lazy" {% if p[6] == 'visual_art' %}style="object-fit:contain; background:#0b1120; filter:brightness(0.95); padding-bottom:130px;"{% endif %}>
                 {% else %}
                     <div class="reel-card-insignia">
                         <div class="insignia-symbol">
                             {% if p[6] == 'typing_record' %}⚡
+                            {% elif p[6] == 'visual_art' %}🎨
                             {% elif p[6] == 'chess_win' %}♟️
                             {% elif p[6] == 'cognitive_talent' %}🧠
                             {% else %}🏆{% endif %}

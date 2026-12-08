@@ -2,11 +2,24 @@
 {% block title %}Games - Lumina{% endblock %}
 {% block content %}
 <div class="games-hub" style="max-width:1100px; margin:0 auto; padding:10px 0;">
-    <div style="text-align:center; margin-bottom:32px;">
+    <div style="text-align:center; margin-bottom:24px;">
         <h1 style="font-size:2.4rem; font-weight:900; letter-spacing:-0.5px;">Cognitive & Strategy Arenas</h1>
-        <p style="color:var(--muted); font-size:1.05rem; max-width:650px; margin:8px auto 0;">
-            Calibrate your mind across 17 standardized cognitive & academic domains and talent arenas. Every session feeds your verified Lumina Talent Index (LTI) profile and earns XP.
+        <p style="color:var(--muted); font-size:1.05rem; max-width:680px; margin:8px auto 18px;">
+            Calibrate your mind across 21 standardized cognitive &amp; academic domains and talent arenas. Every session feeds your verified Lumina Talent Index (LTI) profile and earns XP.
         </p>
+
+        <!-- Search & Domain Filter Bar -->
+        <div style="max-width:780px; margin:0 auto; display:flex; flex-direction:column; gap:12px; align-items:center;">
+            <input type="text" id="arena-search-input" oninput="filterArenas()" placeholder="🔍 Search arenas (e.g. Drawing, NeuroFocus, Chess, Logic, GeoQuest)..." style="width:100%; max-width:460px; padding:10px 16px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface2); color:var(--text); font-size:0.92rem;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;" id="arena-filter-pills">
+                <button type="button" class="btn btn-small btn-primary" data-cat="all" onclick="setArenaCat('all', this)">All (21+)</button>
+                <button type="button" class="btn btn-small btn-secondary" data-cat="creative" onclick="setArenaCat('creative', this)">🎨 Drawing &amp; Spatial</button>
+                <button type="button" class="btn btn-small btn-secondary" data-cat="logic" onclick="setArenaCat('logic', this)">🔌 Logic &amp; STEM</button>
+                <button type="button" class="btn btn-small btn-secondary" data-cat="focus" onclick="setArenaCat('focus', this)">🎯 Focus &amp; Memory</button>
+                <button type="button" class="btn btn-small btn-secondary" data-cat="verbal" onclick="setArenaCat('verbal', this)">📚 Verbal &amp; Geo</button>
+                <button type="button" class="btn btn-small btn-secondary" data-cat="strategy" onclick="setArenaCat('strategy', this)">♟️ Strategy &amp; Multiplayer</button>
+            </div>
+        </div>
     </div>
 
     <div class="game-cards" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
@@ -270,7 +283,7 @@
         </div>
 
         <!-- NeuroBeat Auditory Pitch & Memory (Arena 17) -->
-        <div class="game-card" style="display:flex; flex-direction:column; justify-content:space-between; border-top:3px solid #06b6d4;">
+        <div class="game-card" data-cats="focus" style="display:flex; flex-direction:column; justify-content:space-between; border-top:3px solid #06b6d4;">
             <div>
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
                     <h2 style="font-size:1.35rem; margin:0;">🎵 NeuroBeat Auditory Span</h2>
@@ -282,6 +295,70 @@
             </div>
             <div style="margin-top:16px;">
                 <a href="{{ url_for('neurobeat_arena') }}" class="btn btn-primary" style="width:100%; text-align:center; background:linear-gradient(135deg, #06b6d4, #3b82f6); color:#fff; font-weight:800;">Launch NeuroBeat 🎵</a>
+            </div>
+        </div>
+
+        <!-- NeuroCanvas Cognitive Drawing Studio (Arena 18) -->
+        <div class="game-card" data-cats="creative" style="display:flex; flex-direction:column; justify-content:space-between; border-top:3px solid #ec4899; background:rgba(236,72,153,0.06);">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+                    <h2 style="font-size:1.35rem; margin:0;">🎨 NeuroCanvas Drawing Area</h2>
+                    <span style="font-size:0.75rem; font-weight:700; background:rgba(236,72,153,0.2); color:#f472b6; padding:4px 10px; border-radius:12px;">Visuomotor &amp; Art</span>
+                </div>
+                <p style="color:var(--text-secondary); font-size:0.92rem; line-height:1.5;">
+                    Precision trace calibration, mirror symmetry deduction, eidetic visual memory draw, and radial-symmetry digital art studio with Showcase publishing.
+                </p>
+            </div>
+            <div style="margin-top:16px;">
+                <a href="{{ url_for('drawing_studio_arena') }}" class="btn btn-primary" style="width:100%; text-align:center; background:linear-gradient(135deg, #ec4899, #a855f7); color:#fff; font-weight:800;">Enter NeuroCanvas 🎨</a>
+            </div>
+        </div>
+
+        <!-- NeuroFocus Executive Stroop Control (Arena 19) -->
+        <div class="game-card" data-cats="focus" style="display:flex; flex-direction:column; justify-content:space-between; border-top:3px solid #ef4444;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+                    <h2 style="font-size:1.35rem; margin:0;">🎯 NeuroFocus Executive Control</h2>
+                    <span style="font-size:0.75rem; font-weight:700; background:rgba(239,68,68,0.18); color:#f87171; padding:4px 10px; border-radius:12px;">Stroop &amp; Attention</span>
+                </div>
+                <p style="color:var(--text-secondary); font-size:0.92rem; line-height:1.5;">
+                    Stroop color-word interference, Eriksen arrow flankers, and rapid executive task-switching calibrated in milliseconds.
+                </p>
+            </div>
+            <div style="margin-top:16px;">
+                <a href="{{ url_for('neurofocus_arena') }}" class="btn btn-primary" style="width:100%; text-align:center; background:linear-gradient(135deg, #ef4444, #f59e0b); color:#fff; font-weight:800;">Launch NeuroFocus 🎯</a>
+            </div>
+        </div>
+
+        <!-- LogicGate Boolean Circuit Lab (Arena 20) -->
+        <div class="game-card" data-cats="logic" style="display:flex; flex-direction:column; justify-content:space-between; border-top:3px solid #38bdf8;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+                    <h2 style="font-size:1.35rem; margin:0;">🔌 LogicGate Circuit Lab</h2>
+                    <span style="font-size:0.75rem; font-weight:700; background:rgba(56,189,248,0.18); color:#38bdf8; padding:4px 10px; border-radius:12px;">Boolean Logic</span>
+                </div>
+                <p style="color:var(--text-secondary); font-size:0.92rem; line-height:1.5;">
+                    Interactive digital logic simulator. Toggle binary inputs across AND, OR, XOR, NAND, and NOR stages to hit target truth signals.
+                </p>
+            </div>
+            <div style="margin-top:16px;">
+                <a href="{{ url_for('logic_gate_arena') }}" class="btn btn-primary" style="width:100%; text-align:center; background:linear-gradient(135deg, #38bdf8, #10b981); color:#000; font-weight:800;">Enter Circuit Lab 🔌</a>
+            </div>
+        </div>
+
+        <!-- CipherQuest Cryptography (Arena 21) -->
+        <div class="game-card" data-cats="logic verbal" style="display:flex; flex-direction:column; justify-content:space-between; border-top:3px solid #10b981;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+                    <h2 style="font-size:1.35rem; margin:0;">🔐 CipherQuest Cryptanalysis</h2>
+                    <span style="font-size:0.75rem; font-weight:700; background:rgba(16,185,129,0.18); color:#34d399; padding:4px 10px; border-radius:12px;">Cryptography</span>
+                </div>
+                <p style="color:var(--text-secondary); font-size:0.92rem; line-height:1.5;">
+                    Break Caesar shifts, Atbash mirrors, A1Z26 numeric codes, and 8-bit ASCII binary streams with an interactive Caesar Shift Wheel.
+                </p>
+            </div>
+            <div style="margin-top:16px;">
+                <a href="{{ url_for('cipher_quest_arena') }}" class="btn btn-primary" style="width:100%; text-align:center; background:linear-gradient(135deg, #10b981, #0284c7); color:#fff; font-weight:800;">Launch CipherQuest 🔐</a>
             </div>
         </div>
 
@@ -335,4 +412,34 @@
         </div>
     </div>
 </div>
+
+<script>
+let selectedArenaCat = 'all';
+function setArenaCat(cat, btn) {
+    selectedArenaCat = cat;
+    document.querySelectorAll('#arena-filter-pills button').forEach(b => {
+        b.className = b === btn ? 'btn btn-small btn-primary' : 'btn btn-small btn-secondary';
+    });
+    filterArenas();
+}
+
+function filterArenas() {
+    const q = (document.getElementById('arena-search-input')?.value || '').toLowerCase().trim();
+    const cards = document.querySelectorAll('.game-cards .game-card');
+    cards.forEach(card => {
+        const text = card.textContent.toLowerCase();
+        const cats = (card.getAttribute('data-cats') || '').toLowerCase();
+        const matchQuery = !q || text.includes(q);
+        let matchCat = selectedArenaCat === 'all' || cats.includes(selectedArenaCat);
+        if (selectedArenaCat !== 'all' && !cats) {
+            if (selectedArenaCat === 'creative') matchCat = text.includes('spatial') || text.includes('drawing') || text.includes('pattern');
+            else if (selectedArenaCat === 'logic') matchCat = text.includes('math') || text.includes('olympiad') || text.includes('code') || text.includes('sudoku') || text.includes('logic') || text.includes('cipher');
+            else if (selectedArenaCat === 'focus') matchCat = text.includes('memory') || text.includes('reaction') || text.includes('typing') || text.includes('neurobeat') || text.includes('neurofocus');
+            else if (selectedArenaCat === 'verbal') matchCat = text.includes('word') || text.includes('spelling') || text.includes('grammar') || text.includes('geoquest') || text.includes('chronologix');
+            else if (selectedArenaCat === 'strategy') matchCat = text.includes('chess') || text.includes('checkers') || text.includes('battle') || text.includes('relay') || text.includes('triad');
+        }
+        card.style.display = (matchQuery && matchCat) ? 'flex' : 'none';
+    });
+}
+</script>
 {% endblock %}

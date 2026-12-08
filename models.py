@@ -161,6 +161,11 @@ BADGES = {
     "tournament_winner": {"name": "Tournament King", "desc": "Won a tournament.", "xp": 300},
     "homework_hero": {"name": "Homework Hero", "desc": "Completed 5 homework assignments.", "xp": 100},
     "seven_streak": {"name": "Dedicated", "desc": "7-day login streak.", "xp": 200},
+    "visuomotor_architect": {"name": "Visuomotor Architect", "desc": "Achieved 85%+ precision in NeuroCanvas Drawing Calibration.", "xp": 150},
+    "creative_maestro": {"name": "Creative Maestro", "desc": "Created and saved original artwork in NeuroCanvas Studio.", "xp": 100},
+    "executive_focus": {"name": "Executive Focus", "desc": "Scored 90%+ accuracy in NeuroFocus Stroop Control.", "xp": 150},
+    "circuit_architect": {"name": "Circuit Architect", "desc": "Mastered Boolean logic circuits in LogicGate Lab.", "xp": 150},
+    "cipher_breaker": {"name": "Cipher Breaker", "desc": "Decrypted cryptographic challenges in CipherQuest.", "xp": 150},
 }
 
 def check_badges(user_id):
@@ -194,6 +199,28 @@ def check_badges(user_id):
     if row and row[0] and row[0] >= 5: to_award.append("homework_hero")
     row = db_fetchone("SELECT streak FROM users WHERE id=?", (user_id,))
     if row and row[0] is not None and row[0] >= 7: to_award.append("seven_streak")
+
+    # Drawing & Specialized Cognitive Arenas
+    try:
+        draw_acc = db_fetchone("SELECT MAX(accuracy), COUNT(*) FROM drawing_submissions WHERE user_id=?", (user_id,))
+        if draw_acc:
+            if draw_acc[0] is not None and draw_acc[0] >= 85:
+                to_award.append("visuomotor_architect")
+            if draw_acc[1] and draw_acc[1] >= 1:
+                to_award.append("creative_maestro")
+    except Exception:
+        pass
+    try:
+        for arena_key, min_pts, badge_key in [
+            ("neurofocus", 450, "executive_focus"),
+            ("logic_gate", 400, "circuit_architect"),
+            ("cipher_quest", 400, "cipher_breaker"),
+        ]:
+            arow = db_fetchone("SELECT MAX(score_points) FROM student_activity_history WHERE user_id=? AND arena_type=?", (user_id, arena_key))
+            if arow and arow[0] is not None and arow[0] >= min_pts:
+                to_award.append(badge_key)
+    except Exception:
+        pass
 
     new_badges = []
     for bid in to_award:
@@ -433,6 +460,18 @@ def init_db():
             is_confirmed INTEGER DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )""",
+        f"""CREATE TABLE IF NOT EXISTS drawing_submissions (
+            {pk}, user_id INTEGER NOT NULL,
+            mode TEXT DEFAULT 'trace',
+            title TEXT,
+            accuracy REAL DEFAULT 0,
+            coverage REAL DEFAULT 0,
+            steadiness REAL DEFAULT 0,
+            score INTEGER DEFAULT 0,
+            duration_ms INTEGER DEFAULT 0,
+            image_data TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""",
     ]
 
     for sql in tables:
@@ -523,6 +562,7 @@ def init_db():
     db_execute("CREATE INDEX IF NOT EXISTS idx_react_user_created ON reaction_tests(user_id, created_at)")
     db_execute("CREATE INDEX IF NOT EXISTS idx_pattern_user_created ON pattern_tests(user_id, created_at)")
     db_execute("CREATE INDEX IF NOT EXISTS idx_word_user_created ON word_blitz_scores(user_id, created_at)")
+    db_execute("CREATE INDEX IF NOT EXISTS idx_drawing_user_created ON drawing_submissions(user_id, created_at)")
 
     # Per-key typing statistics table
     db_execute("""
@@ -734,6 +774,29 @@ def sync_all_student_history(user_id):
             tier="gold",
             source_ref=f"badge:{bid}"
         )
+
+    # 9. Drawing & Visuomotor Creations
+    try:
+        drawing_rows = db_fetchall(
+            "SELECT id, mode, title, accuracy, steadiness, score FROM drawing_submissions WHERE user_id=? ORDER BY score DESC, created_at DESC LIMIT 5",
+            (user_id,)
+        )
+        for dr in drawing_rows:
+            did, dmode, dtitle, dacc, dstead, dscore = dr[0], dr[1], dr[2], dr[3] or 0, dr[4] or 0, dr[5] or 0
+            tier = "legendary" if dscore >= 90 else ("gold" if dscore >= 75 else "silver")
+            record_activity(
+                user_id=user_id,
+                arena_type="drawing",
+                title=dtitle or f"NeuroCanvas {dmode.capitalize()} Mastery: {dscore}%",
+                description=f"Visuomotor calibration ({dmode} mode) with {round(dacc, 1)}% precision & {round(dstead, 1)}% steadiness.",
+                metric_value=f"{dscore}/100 ({round(dacc, 1)}%)",
+                metric_unit="Drawing",
+                score_points=max(50, int(dscore * 5)),
+                tier=tier,
+                source_ref=f"drawing:{did}"
+            )
+    except Exception:
+        pass
 
 def get_inter_house_standings():
     """Aggregates cognitive & academic points for Good Shepherd Catholic College Houses:

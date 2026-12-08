@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}CipherQuest — Cryptography & Code Breaking | Lumina{% endblock %}
+{% block head %}
+<style>
+.cq-container { max-width: 860px; margin: 20px auto 48px; padding: 0 16px; }
+.cq-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+    position: relative;
+    overflow: hidden;
+}
+.cq-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #10b981, #38bdf8, #a855f7);
+}
+.cq-cipher-box {
+    background: #090d16;
+    border: 2px solid rgba(16, 185, 129, 0.45);
+    border-radius: 14px;
+    padding: 22px;
+    font-family: var(--font-mono);
+    font-size: 1.55rem;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #34d399;
+    word-break: break-word;
+    margin: 14px 0;
+}
+.cq-helper-bar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    text-align: left;
+}
+.cq-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+.cq-opt-btn {
+    min-height: 54px;
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.cq-opt-btn:hover { border-color: #38bdf8; transform: translateY(-2px); }
+.cq-opt-btn.correct { border-color: #10b981 !important; background: rgba(16,185,129,0.22) !important; color: #34d399; }
+.cq-opt-btn.wrong { border-color: #ef4444 !important; background: rgba(239,68,68,0.22) !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cq-container">
+    <div class="cq-card">
+        <div id="cq-start" style="text-align:center; padding:12px 6px;">
+            <div style="font-size:3.4rem; margin-bottom:10px;">🔐</div>
+            <h1 style="font-size:2.1rem; font-weight:900; margin-bottom:8px;">CipherQuest Cryptanalysis</h1>
+            <p style="color:var(--muted); max-width:640px; margin:0 auto 22px; line-height:1.6;">
+                Decode Caesar shift ciphers, Atbash mirror alphabets, A1Z26 numeric cryptograms, and 8-bit ASCII binary streams using the interactive Shift Decoder Wheel!
+            </p>
+            <button type="button" class="btn btn-primary" onclick="startCipherQuest()" style="padding:14px 38px; font-size:1.1rem; font-weight:800; border-radius:12px; background:linear-gradient(135deg,#10b981,#0284c7); color:#fff;">
+                Launch CipherQuest 🔐
+            </button>
+            <div style="background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:18px; max-width:480px; margin:24px auto 0; text-align:left;">
+                <div style="font-weight:800; font-size:0.95rem; color:#f59e0b; margin-bottom:8px;">🏆 Top Campus Cryptanalysts</div>
+                <div id="cq-leaders" style="color:var(--muted); font-size:0.88rem;">Loading leaderboard...</div>
+            </div>
+        </div>
+
+        <div id="cq-game" style="display:none; text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <span style="background:#10b981; color:#000; font-weight:900; padding:4px 10px; border-radius:10px; font-size:0.75rem;">ARENA 21</span>
+                    <span id="cq-counter" style="margin-left:8px; font-weight:700; color:var(--muted);">Cipher 1/8</span>
+                </div>
+                <div style="font-weight:800; color:#38bdf8;">Decrypted: <span id="cq-score">0</span></div>
+            </div>
+
+            <div id="cq-question" style="font-size:1.1rem; font-weight:700; line-height:1.5;"></div>
+            <div class="cq-cipher-box" id="cq-ciphertext">KHOOR</div>
+
+            <!-- Interactive Caesar Shift Helper -->
+            <div class="cq-helper-bar">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                    <span style="font-size:0.78rem; font-weight:800; color:#38bdf8;">🛠️ Interactive Caesar Shift Wheel</span>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <label for="cq-shift-range" style="font-size:0.78rem; color:var(--muted);">Shift: <strong id="cq-shift-num">0</strong></label>
+                        <input type="range" id="cq-shift-range" min="0" max="25" value="0" oninput="updateShiftHelper(this.value)">
+                    </div>
+                </div>
+                <div id="cq-shift-preview" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--text-secondary); overflow-x:auto; white-space:nowrap;"></div>
+            </div>
+
+            <div class="cq-options" id="cq-options"></div>
+            <div id="cq-explain" style="display:none; margin-top:16px; padding:12px 14px; border-radius:10px; background:rgba(16,185,129,0.1); border-left:4px solid #10b981; text-align:left;"></div>
+            <button type="button" id="cq-next-btn" class="btn btn-primary" onclick="nextCipher()" style="display:none; width:100%; min-height:46px; margin-top:14px; font-weight:800;">Next Cipher →</button>
+        </div>
+
+        <div id="cq-results" style="display:none; text-align:center; padding:16px 8px;">
+            <div style="font-size:3.5rem; margin-bottom:8px;">🗝️</div>
+            <h2 style="font-size:2rem; font-weight:900; margin-bottom:6px;">CipherQuest Complete!</h2>
+            <p id="cq-res-msg" style="color:var(--muted); margin-bottom:20px;"></p>
+            <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; max-width:360px; margin:0 auto 24px;">
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">DECRYPTED</div>
+                    <div id="cq-res-score" style="font-size:1.7rem; font-weight:900; color:#10b981;">0/8</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">XP AWARDED</div>
+                    <div id="cq-res-xp" style="font-size:1.7rem; font-weight:900; color:#fbbf24;">+0</div>
+                </div>
+            </div>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" onclick="startCipherQuest()">🔄 Crack More Ciphers</button>
+                <button type="button" id="cq-showcase-btn" class="btn btn-secondary" onclick="publishCipherShowcase()" style="background:#f472b6; color:#000; font-weight:800;">🌟 Post to Showcase</button>
+                <a href="{{ url_for('games_hub') }}" class="btn btn-secondary">🎮 Games Hub</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let puzzles = [];
+let qIdx = 0;
+let score = 0;
+let answered = false;
+let latestHistoryId = null;
+
+function updateShiftHelper(shiftVal) {
+    const s = parseInt(shiftVal, 10) || 0;
+    document.getElementById('cq-shift-num').textContent = s;
+    const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let mapStr = '';
+    for (let i = 0; i < 26; i++) {
+        const plain = alpha[i];
+        const cipher = alpha[(i + s) % 26];
+        mapStr += `${plain}→${cipher} `;
+    }
+    document.getElementById('cq-shift-preview').textContent = mapStr.trim();
+}
+
+async function startCipherQuest() {
+    qIdx = 0;
+    score = 0;
+    latestHistoryId = null;
+    document.getElementById('cq-score').textContent = '0';
+    document.getElementById('cq-start').style.display = 'none';
+    document.getElementById('cq-results').style.display = 'none';
+    document.getElementById('cq-game').style.display = 'block';
+    updateShiftHelper(0);
+
+    try {
+        const res = await fetch('/api/procedural/cipher?count=8&tier=2');
+        const data = await res.json();
+        puzzles = Array.isArray(data.questions) ? data.questions : [data.questions];
+    } catch (e) {
+        puzzles = [];
+    }
+    if (window.LuminaAudio) LuminaAudio.gameStart();
+    loadCipher();
+}
+
+function loadCipher() {
+    answered = false;
+    const p = puzzles[qIdx];
+    document.getElementById('cq-counter').textContent = `Cipher ${qIdx + 1}/${puzzles.length}`;
+    const parts = (p.question || '').split(':');
+    document.getElementById('cq-question').textContent = parts[0] || p.question;
+    document.getElementById('cq-ciphertext').textContent = parts.slice(1).join(':').trim() || p.question;
+    document.getElementById('cq-explain').style.display = 'none';
+    document.getElementById('cq-next-btn').style.display = 'none';
+
+    const box = document.getElementById('cq-options');
+    box.innerHTML = '';
+    p.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cq-opt-btn';
+        btn.textContent = opt;
+        btn.onclick = () => pickCipher(i, btn);
+        box.appendChild(btn);
+    });
+}
+
+function pickCipher(idx, btn) {
+    if (answered) return;
+    answered = true;
+    const p = puzzles[qIdx];
+    const btns = document.querySelectorAll('.cq-opt-btn');
+    btns.forEach((b, i) => {
+        if (i === p.ans) b.classList.add('correct');
+        else if (i === idx) b.classList.add('wrong');
+    });
+    const ok = idx === p.ans;
+    if (ok) {
+        score++;
+        document.getElementById('cq-score').textContent = score;
+        if (window.LuminaAudio) LuminaAudio.playSuccess();
+    } else {
+        if (window.LuminaAudio) LuminaAudio.keyWrong();
+    }
+    const exp = document.getElementById('cq-explain');
+    exp.style.display = 'block';
+    exp.innerHTML = `<strong>${ok ? '✅ Decrypted!' : '❌ Cryptanalysis Hint:'}</strong> ${p.explanation}`;
+    const nextBtn = document.getElementById('cq-next-btn');
+    nextBtn.style.display = 'block';
+    nextBtn.textContent = qIdx + 1 < puzzles.length ? 'Next Cipher →' : 'View Cryptanalysis Report →';
+}
+
+function nextCipher() {
+    qIdx++;
+    if (qIdx < puzzles.length) loadCipher();
+    else finishCipherQuest();
+}
+
+async function finishCipherQuest() {
+    document.getElementById('cq-game').style.display = 'none';
+    document.getElementById('cq-results').style.display = 'block';
+    document.getElementById('cq-res-score').textContent = `${score}/${puzzles.length}`;
+    document.getElementById('cq-res-msg').textContent = score >= 7
+        ? '🏆 Sovereign Cryptanalyst! Exceptional pattern decoding across shift, mirror, and binary encodings.'
+        : '🔐 Good Cryptographic Instincts! Practice using the Caesar Shift Wheel to decrypt faster.';
+    if (window.LuminaAudio) LuminaAudio.playFanfare();
+    if (window.LuminaConfetti && score >= 6) LuminaConfetti();
+
+    try {
+        const res = await fetch('/api/cipher_quest/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ score: score, total: puzzles.length })
+        });
+        const d = await res.json();
+        document.getElementById('cq-res-xp').textContent = '+' + (d.xp_earned || 0);
+        if (d.history_id) latestHistoryId = d.history_id;
+    } catch (e) {}
+}
+
+async function publishCipherShowcase() {
+    const btn = document.getElementById('cq-showcase-btn');
+    if (!latestHistoryId) return;
+    btn.disabled = true;
+    const res = await fetch('/showcase/post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ history_id: latestHistoryId, content: `Cracked ${score}/${puzzles.length} cryptographic ciphers in CipherQuest!` })
+    });
+    const d = await res.json();
+    btn.textContent = d.success ? '✅ Posted!' : (d.error || 'Posted');
+}
+
+async function loadLeaders() {
+    try {
+        const r = await fetch('/api/arena/cipher_quest/leaderboard');
+        const d = await r.json();
+        const el = document.getElementById('cq-leaders');
+        if (!d.leaders || d.leaders.length === 0) { el.textContent = 'Be the first Cryptanalyst on the board!'; return; }
+        el.innerHTML = d.leaders.map(l => `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);"><span><strong style="color:#f59e0b;">#${l.rank}</strong> ${l.fullname}</span><span style="color:#10b981; font-weight:700;">${l.metric}</span></div>`).join('');
+    } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', loadLeaders);
+</script>
+{% endblock %}

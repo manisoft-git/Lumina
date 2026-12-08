@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+{% block title %}NeuroFocus — Executive Attention & Stroop Arena | Lumina{% endblock %}
+{% block head %}
+<style>
+.nf-container { max-width: 860px; margin: 20px auto 48px; padding: 0 16px; }
+.nf-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+    position: relative;
+    overflow: hidden;
+}
+.nf-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #38bdf8);
+}
+.nf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.nf-badge {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 12px;
+    text-transform: uppercase;
+}
+.nf-rule-banner {
+    display: inline-block;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    background: rgba(56,189,248,0.16);
+    border: 1px solid #38bdf8;
+    color: #38bdf8;
+}
+.nf-stimulus-box {
+    background: #090d16;
+    border: 2px solid var(--border-strong);
+    border-radius: 18px;
+    padding: 36px 20px;
+    margin: 10px auto 24px;
+    max-width: 520px;
+    text-align: center;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.nf-stimulus-word {
+    font-size: 3.1rem;
+    font-weight: 900;
+    letter-spacing: 3px;
+    user-select: none;
+}
+.nf-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+    gap: 14px;
+    max-width: 520px;
+    margin: 0 auto;
+}
+.nf-opt-btn {
+    min-height: 58px;
+    border-radius: 14px;
+    border: 2px solid var(--border-strong);
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.nf-opt-btn:hover { transform: translateY(-2px); border-color: #38bdf8; }
+.nf-opt-btn.correct { border-color: #10b981 !important; background: rgba(16,185,129,0.22) !important; }
+.nf-opt-btn.wrong { border-color: #ef4444 !important; background: rgba(239,68,68,0.22) !important; }
+.nf-color-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+.leaderboard-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-top: 24px;
+    text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nf-container">
+    <div class="nf-card">
+        <!-- Start Screen -->
+        <div id="nf-start" style="text-align:center; padding:12px 6px;">
+            <div style="font-size:3.4rem; margin-bottom:10px;">🎯</div>
+            <h1 style="font-size:2.1rem; font-weight:900; margin-bottom:8px;">NeuroFocus Executive Attention</h1>
+            <p style="color:var(--muted); max-width:620px; margin:0 auto 22px; line-height:1.6;">
+                Measure frontal-lobe cognitive inhibition, selective attention, and executive task switching across 12 rapid Stroop Interference, Eriksen Flanker, and Rule-Switch trials.
+            </p>
+            <div style="display:flex; justify-content:center; gap:16px; margin-bottom:24px; flex-wrap:wrap;">
+                <div style="background:var(--surface2); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Trials</div>
+                    <div style="font-size:1.35rem; font-weight:800; color:#38bdf8;">12 Rapid</div>
+                </div>
+                <div style="background:var(--surface2); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Paradigms</div>
+                    <div style="font-size:1.35rem; font-weight:800; color:#f59e0b;">Stroop + Flanker</div>
+                </div>
+                <div style="background:var(--surface2); padding:12px 18px; border-radius:10px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Domain</div>
+                    <div style="font-size:1.35rem; font-weight:800; color:#10b981;">Executive Control</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="startNeuroFocus()" style="padding:14px 36px; font-size:1.1rem; font-weight:800; border-radius:12px; background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff;">
+                Launch NeuroFocus 🎯
+            </button>
+
+            <div class="leaderboard-box" style="max-width:480px; margin:26px auto 0;">
+                <div style="font-weight:800; font-size:0.95rem; color:#f59e0b; margin-bottom:8px;">🏆 Top Cohort Executive Control Champions</div>
+                <div id="nf-leaders" style="color:var(--muted); font-size:0.88rem;">Loading leaderboard...</div>
+            </div>
+        </div>
+
+        <!-- Gameplay Screen -->
+        <div id="nf-game" style="display:none; text-align:center;">
+            <div class="nf-header">
+                <div>
+                    <span class="nf-badge">Arena 19</span>
+                    <span id="nf-counter" style="margin-left:10px; font-weight:700; color:var(--muted);">Trial 1/12</span>
+                </div>
+                <div style="display:flex; gap:16px; font-weight:800;">
+                    <span style="color:#38bdf8;">Avg: <span id="nf-avg-ms">0</span>ms</span>
+                    <span style="color:#10b981;">Hits: <span id="nf-hits">0</span></span>
+                </div>
+            </div>
+
+            <div class="nf-rule-banner" id="nf-rule">RULE: TAP THE INK COLOR</div>
+
+            <div class="nf-stimulus-box">
+                <div class="nf-stimulus-word" id="nf-stimulus">RED</div>
+            </div>
+
+            <div class="nf-options" id="nf-options"></div>
+            <div id="nf-feedback-line" style="margin-top:14px; font-weight:700; min-height:24px;"></div>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="nf-results" style="display:none; text-align:center; padding:16px 8px;">
+            <div style="font-size:3.5rem; margin-bottom:8px;">🧠</div>
+            <h2 style="font-size:2rem; font-weight:900; margin-bottom:6px;">Executive Control Calibrated!</h2>
+            <p id="nf-res-summary" style="color:var(--muted); margin-bottom:22px;"></p>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; max-width:520px; margin:0 auto 24px;">
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Accuracy</div>
+                    <div id="nf-res-score" style="font-size:1.7rem; font-weight:900; color:#10b981;">0/12</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Mean Latency</div>
+                    <div id="nf-res-ms" style="font-size:1.7rem; font-weight:900; color:#38bdf8;">0ms</div>
+                </div>
+                <div style="background:var(--surface2); padding:14px; border-radius:12px; border:1px solid var(--border);">
+                    <div style="font-size:0.72rem; color:var(--muted); font-weight:700; text-transform:uppercase;">XP Awarded</div>
+                    <div id="nf-res-xp" style="font-size:1.7rem; font-weight:900; color:#fbbf24;">+0</div>
+                </div>
+            </div>
+
+            <div id="nf-mistakes" style="max-width:560px; margin:0 auto 20px; text-align:left; display:none;"></div>
+
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" onclick="startNeuroFocus()" style="font-weight:800;">🔄 Run Again</button>
+                <button type="button" id="nf-showcase-btn" class="btn btn-secondary" onclick="publishFocusShowcase()" style="background:#f472b6; color:#000; font-weight:800;">🌟 Post to Showcase</button>
+                <a href="{{ url_for('games_hub') }}" class="btn btn-secondary">🎮 Games Hub</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const NF_COLORS = [
+    { name: 'RED', hex: '#ef4444' },
+    { name: 'BLUE', hex: '#38bdf8' },
+    { name: 'GREEN', hex: '#10b981' },
+    { name: 'GOLD', hex: '#fbbf24' }
+];
+const NF_ARROWS = ['LEFT', 'RIGHT', 'UP', 'DOWN'];
+const NF_ARROW_SYM = { LEFT: '◀', RIGHT: '▶', UP: '▲', DOWN: '▼' };
+
+let trials = [];
+let tIdx = 0;
+let hits = 0;
+let latencies = [];
+let mistakes = [];
+let trialStart = 0;
+let locked = false;
+let latestHistoryId = null;
+
+function generateTrials() {
+    const out = [];
+    // Phase 1: Stroop Ink Interference (4 trials)
+    for (let i = 0; i < 4; i++) {
+        const wordObj = NF_COLORS[Math.floor(Math.random() * NF_COLORS.length)];
+        const inkChoices = NF_COLORS.filter(c => c.name !== wordObj.name);
+        const inkObj = inkChoices[Math.floor(Math.random() * inkChoices.length)];
+        out.push({
+            type: 'stroop_ink',
+            rule: 'RULE: TAP THE INK COLOR (Ignore Word)',
+            ruleColor: '#38bdf8',
+            text: wordObj.name,
+            color: inkObj.hex,
+            answer: inkObj.name,
+            explain: `Word was "${wordObj.name}", but the ink color was ${inkObj.name}.`
+        });
+    }
+    // Phase 2: Flanker Inhibition (4 trials)
+    for (let i = 0; i < 4; i++) {
+        const centerDir = NF_ARROWS[Math.floor(Math.random() * 2)]; // LEFT or RIGHT
+        const flankDir = centerDir === 'LEFT' ? 'RIGHT' : 'LEFT';
+        const fSym = NF_ARROW_SYM[flankDir];
+        const cSym = NF_ARROW_SYM[centerDir];
+        out.push({
+            type: 'flanker',
+            rule: 'RULE: TAP THE CENTER ARROW DIRECTION',
+            ruleColor: '#10b981',
+            text: `${fSym} ${fSym} ${cSym} ${fSym} ${fSym}`,
+            color: '#f8fafc',
+            answer: centerDir,
+            explain: `Flanking arrows pointed ${flankDir}, while center target pointed ${centerDir}.`
+        });
+    }
+    // Phase 3: Executive Rule Switch (4 trials)
+    for (let i = 0; i < 4; i++) {
+        const matchWord = i % 2 === 1;
+        const wordObj = NF_COLORS[Math.floor(Math.random() * NF_COLORS.length)];
+        const inkChoices = NF_COLORS.filter(c => c.name !== wordObj.name);
+        const inkObj = inkChoices[Math.floor(Math.random() * inkChoices.length)];
+        out.push({
+            type: 'switch',
+            rule: matchWord ? 'SWITCH RULE: TAP THE WRITTEN WORD' : 'SWITCH RULE: TAP THE INK COLOR',
+            ruleColor: matchWord ? '#f59e0b' : '#ec4899',
+            text: wordObj.name,
+            color: inkObj.hex,
+            answer: matchWord ? wordObj.name : inkObj.name,
+            explain: matchWord
+                ? `Rule switched to WRITTEN WORD ("${wordObj.name}"), ignoring ${inkObj.name} ink.`
+                : `Rule switched to INK COLOR (${inkObj.name}), ignoring "${wordObj.name}" text.`
+        });
+    }
+    return out;
+}
+
+function startNeuroFocus() {
+    trials = generateTrials();
+    tIdx = 0;
+    hits = 0;
+    latencies = [];
+    mistakes = [];
+    latestHistoryId = null;
+    document.getElementById('nf-hits').textContent = '0';
+    document.getElementById('nf-avg-ms').textContent = '0';
+    document.getElementById('nf-start').style.display = 'none';
+    document.getElementById('nf-results').style.display = 'none';
+    document.getElementById('nf-game').style.display = 'block';
+    if (window.LuminaAudio) LuminaAudio.gameStart();
+    renderTrial();
+}
+
+function renderTrial() {
+    locked = false;
+    const t = trials[tIdx];
+    document.getElementById('nf-counter').textContent = `Trial ${tIdx + 1}/12`;
+    const ruleEl = document.getElementById('nf-rule');
+    ruleEl.textContent = t.rule;
+    ruleEl.style.color = t.ruleColor;
+    ruleEl.style.borderColor = t.ruleColor;
+
+    const stim = document.getElementById('nf-stimulus');
+    stim.textContent = t.text;
+    stim.style.color = t.color;
+    document.getElementById('nf-feedback-line').textContent = '';
+
+    const box = document.getElementById('nf-options');
+    box.innerHTML = '';
+
+    if (t.type === 'flanker') {
+        ['LEFT', 'RIGHT'].forEach(dir => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'nf-opt-btn';
+            btn.innerHTML = `<span style="font-size:1.3rem;">${NF_ARROW_SYM[dir]}</span><span>${dir}</span>`;
+            btn.onclick = () => pickFocusOption(dir, btn);
+            box.appendChild(btn);
+        });
+    } else {
+        NF_COLORS.forEach(c => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'nf-opt-btn';
+            btn.innerHTML = `<span class="nf-color-dot" style="background:${c.hex};"></span><span>${c.name}</span>`;
+            btn.onclick = () => pickFocusOption(c.name, btn);
+            box.appendChild(btn);
+        });
+    }
+    trialStart = performance.now();
+}
+
+function pickFocusOption(choice, btn) {
+    if (locked) return;
+    locked = true;
+    const rt = Math.round(performance.now() - trialStart);
+    latencies.push(rt);
+    const t = trials[tIdx];
+    const ok = (choice === t.answer);
+    const fb = document.getElementById('nf-feedback-line');
+
+    if (ok) {
+        hits++;
+        btn.classList.add('correct');
+        fb.textContent = `✅ Crisp inhibition! (${rt}ms)`;
+        fb.style.color = '#10b981';
+        if (window.LuminaAudio) LuminaAudio.keyCorrect();
+    } else {
+        btn.classList.add('wrong');
+        fb.textContent = `❌ Interference slip! Correct: ${t.answer} (${rt}ms)`;
+        fb.style.color = '#ef4444';
+        mistakes.push({ num: tIdx + 1, chosen: choice, correct: t.answer, explain: t.explain });
+        if (window.LuminaAudio) LuminaAudio.keyWrong();
+    }
+
+    document.getElementById('nf-hits').textContent = hits;
+    const avg = Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
+    document.getElementById('nf-avg-ms').textContent = avg;
+
+    setTimeout(() => {
+        tIdx++;
+        if (tIdx < trials.length) renderTrial();
+        else finishNeuroFocus();
+    }, 520);
+}
+
+async function finishNeuroFocus() {
+    document.getElementById('nf-game').style.display = 'none';
+    document.getElementById('nf-results').style.display = 'block';
+    const avgMs = Math.round(latencies.reduce((a, b) => a + b, 0) / Math.max(latencies.length, 1));
+    document.getElementById('nf-res-score').textContent = `${hits}/12`;
+    document.getElementById('nf-res-ms').textContent = `${avgMs}ms`;
+
+    const summary = hits >= 11 && avgMs < 950
+        ? '🏆 Sovereign Executive Control! Elite cognitive inhibition and rapid task-switching velocity.'
+        : hits >= 9
+        ? '🌟 Strong Selective Attention! Effective conflict monitoring under Stroop & Flanker interference.'
+        : '🧭 Developing Inhibition Control. Pause briefly on switch cues before committing responses.';
+    document.getElementById('nf-res-summary').textContent = summary;
+
+    const mBox = document.getElementById('nf-mistakes');
+    if (mistakes.length > 0) {
+        mBox.style.display = 'block';
+        mBox.innerHTML = '<div style="font-weight:800; color:#f59e0b; margin-bottom:8px;">Socratic Interference Review:</div>' +
+            mistakes.map(m => `<div style="background:var(--surface2); border-left:4px solid #ef4444; padding:10px; border-radius:8px; margin-bottom:8px; font-size:0.86rem;"><strong>Trial #${m.num}:</strong> You tapped ${m.chosen}, expected <strong>${m.correct}</strong>. ${m.explain}</div>`).join('');
+    } else {
+        mBox.style.display = 'none';
+    }
+
+    if (window.LuminaAudio) LuminaAudio.playFanfare();
+    if (window.LuminaConfetti && hits >= 10) LuminaConfetti();
+
+    try {
+        const res = await fetch('/api/neurofocus/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ score: hits, total: 12, avg_ms: avgMs })
+        });
+        const d = await res.json();
+        document.getElementById('nf-res-xp').textContent = '+' + (d.xp_earned || 0);
+        if (d.history_id) latestHistoryId = d.history_id;
+    } catch (e) {}
+}
+
+async function publishFocusShowcase() {
+    const btn = document.getElementById('nf-showcase-btn');
+    if (!latestHistoryId) return;
+    btn.disabled = true;
+    const res = await fetch('/showcase/post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ history_id: latestHistoryId, content: `Completed NeuroFocus Executive Stroop & Flanker calibration (${hits}/12)!` })
+    });
+    const d = await res.json();
+    btn.textContent = d.success ? '✅ Posted!' : (d.error || 'Posted');
+}
+
+async function loadLeaders() {
+    try {
+        const r = await fetch('/api/arena/neurofocus/leaderboard');
+        const d = await r.json();
+        const el = document.getElementById('nf-leaders');
+        if (!d.leaders || d.leaders.length === 0) { el.textContent = 'Be the first to set a NeuroFocus record!'; return; }
+        el.innerHTML = d.leaders.map(l => `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);"><span><strong style="color:#f59e0b;">#${l.rank}</strong> ${l.fullname}</span><span style="color:#10b981; font-weight:700;">${l.metric}</span></div>`).join('');
+    } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', loadLeaders);
+</script>
+{% endblock %}
