@@ -517,4 +517,18 @@ class TestTalentArenasAndInbox(unittest.TestCase):
         self.assertIn(b'Specialized Multi-Talent Spectrum', an_resp.data)
         self.assertNotIn(b'onclick="quickShareShowcase("', an_resp.data)
 
+    def test_download_lumina_apk_endpoint(self):
+        """Verify /download/Lumina.apk and /download/apk serve the signed Android APK package."""
+        for route in ['/download/Lumina.apk', '/download/apk']:
+            resp = self.client.get(route)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.mimetype, 'application/vnd.android.package-archive')
+            self.assertTrue(resp.data.startswith(b'PK'))
+            resp.close()
+
+        home_resp = self.client.get('/')
+        self.assertEqual(home_resp.status_code, 200)
+        self.assertIn(b'/download/Lumina.apk', home_resp.data)
+        self.assertIn(b'openLuminaAppModal', home_resp.data)
+
 

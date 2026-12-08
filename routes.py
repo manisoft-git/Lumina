@@ -2723,6 +2723,21 @@ def register_routes(app):
         response.headers["Service-Worker-Allowed"] = "/"
         return response
 
+    @app.route("/download/apk")
+    @app.route("/download/Lumina.apk")
+    def download_lumina_apk():
+        from config import BASE_DIR
+        apk_path = BASE_DIR / "Lumina.apk"
+        if apk_path.is_file():
+            return send_from_directory(
+                str(BASE_DIR),
+                "Lumina.apk",
+                as_attachment=True,
+                download_name="Lumina.apk",
+                mimetype="application/vnd.android.package-archive",
+            )
+        return redirect("https://github.com/manisoft-git/Lumina/releases/download/v6.0.0-apk/Lumina.apk")
+
     @app.route("/api_docs")
     def api_docs():
         return render_template("api_docs.html")
