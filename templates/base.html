@@ -310,6 +310,7 @@
         // Command Palette Items
         const CMD_ITEMS = [
             { title: "Briefing & Laptop Grant Proposal", category: "Featured", icon: "🎓", url: "{{ url_for('principal_briefing') }}", badge: "Executive" },
+            { title: "Offline Cognitive Suite (No Data Mode)", category: "Featured", icon: "📡", url: "{{ url_for('offline_studio') }}", badge: "Offline" },
             { title: "Download Lumina Android APK", category: "Featured", icon: "📱", url: "{{ url_for('download_lumina_apk') }}", badge: "Android" },
             { title: "Toggle Web Audio Synthesis", category: "Actions", icon: "🔊", action: "toggleSound", badge: "Audio" },
             { title: "Celebrate Student Innovation", category: "Actions", icon: "🎉", action: "celebrate", badge: "Confetti" },
@@ -792,7 +793,59 @@
         _luminaDeferredPrompt = e;
         refreshLuminaAppUI();
     });
-    document.addEventListener('DOMContentLoaded', refreshLuminaAppUI);
+    document.addEventListener('DOMContentLoaded', function() {
+        refreshLuminaAppUI();
+        syncOfflineLuminaQueue();
+    });
+
+    async function syncOfflineLuminaQueue() {
+        const isAuth = {{ 'true' if current_user.is_authenticated else 'false' }};
+        if (!isAuth) return;
+        let combined = [];
+        let hasLocal = false;
+        let hasAndroid = false;
+
+        try {
+            const rawLocal = JSON.parse(localStorage.getItem('lumina_sync_queue') || '[]');
+            if (Array.isArray(rawLocal) && rawLocal.length > 0) {
+                combined = combined.concat(rawLocal);
+                hasLocal = true;
+            }
+        } catch (e) {}
+
+        if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.getOfflineSyncQueue === 'function') {
+            try {
+                const rawBridge = JSON.parse(window.LuminaAndroidBridge.getOfflineSyncQueue() || '[]');
+                if (Array.isArray(rawBridge) && rawBridge.length > 0) {
+                    combined = combined.concat(rawBridge);
+                    hasAndroid = true;
+                }
+            } catch (e) {}
+        }
+
+        if (combined.length === 0) return;
+
+        try {
+            const resp = await fetch('/api/offline/sync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ events: combined })
+            });
+            if (!resp.ok) return;
+            const res = await resp.json();
+            if (hasLocal) localStorage.removeItem('lumina_sync_queue');
+            if (hasAndroid && window.LuminaAndroidBridge.clearOfflineSyncQueue) {
+                window.LuminaAndroidBridge.clearOfflineSyncQueue();
+            }
+            if (res.synced_count > 0) {
+                const banner = document.createElement('div');
+                banner.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:99999;background:linear-gradient(135deg,#10b981,#0284c7);color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;font-size:0.86rem;box-shadow:0 8px 24px rgba(0,0,0,0.4);';
+                banner.textContent = `✅ Synced ${res.synced_count} offline session(s) (+${res.total_xp_awarded} XP)!`;
+                document.body.appendChild(banner);
+                setTimeout(() => banner.remove(), 4200);
+            }
+        } catch (e) {}
+    }
 
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {

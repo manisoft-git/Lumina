@@ -1,14 +1,10 @@
-// Lumina v6.0 Service Worker — Zero-Cloud Offline Resilience
-const CACHE_NAME = 'lumina-v6.0-cache';
+// Lumina v6.1 Service Worker — Hybrid Online + Full Offline Cognitive Suite
+const CACHE_NAME = 'lumina-v6.1-cache';
 const OFFLINE_URLS = [
     '/',
-    '/games',
-    '/drawing',
-    '/neurofocus',
-    '/logic_gate',
-    '/cipher_quest',
-    '/competitions',
+    '/offline-studio',
     '/offline-hub',
+    '/static/offline_studio.html',
     '/static/style.css',
     '/static/script.js',
     '/static/sound.js',
@@ -24,7 +20,9 @@ const OFFLINE_URLS = [
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(OFFLINE_URLS).catch(err => console.warn('PWA Cache pre-fill partial:', err));
+            return Promise.all(
+                OFFLINE_URLS.map((u) => cache.add(u).catch(() => null))
+            );
         }).then(() => self.skipWaiting())
     );
 });
@@ -46,15 +44,35 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             caches.match(event.request).then((cached) => {
                 return cached || fetch(event.request).then((response) => {
-                    const cloned = response.clone();
-                    caches.open(CACHE_NAME).then((c) => c.put(event.request, cloned));
+                    if (response && response.status === 200) {
+                        const cloned = response.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(event.request, cloned));
+                    }
                     return response;
                 });
             })
         );
-    } else {
-        event.respondWith(
-            fetch(event.request).catch(() => caches.match(event.request))
-        );
+        return;
     }
+
+    if (event.request.mode === 'navigate') {
+        event.respondWith(
+            fetch(event.request).then((response) => {
+                if (response && response.status === 200) {
+                    const cloned = response.clone();
+                    caches.open(CACHE_NAME).then((c) => c.put(event.request, cloned));
+                }
+                return response;
+            }).catch(async () => {
+                const cached = await caches.match(event.request);
+                if (cached) return cached;
+                return (await caches.match('/offline-studio')) || (await caches.match('/'));
+            })
+        );
+        return;
+    }
+
+    event.respondWith(
+        fetch(event.request).catch(() => caches.match(event.request))
+    );
 });

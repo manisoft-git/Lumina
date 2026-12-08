@@ -10,6 +10,10 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -44,6 +48,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
@@ -54,22 +61,27 @@ public class MainActivity extends Activity {
 
     private static final String CLOUD_URL = "https://manisoft-lumina-a6sk.onrender.com";
     private static final String LOCAL_URL = "http://127.0.0.1:8080";
+    private static final String OFFLINE_ASSET_URL = "file:///android_asset/offline/index.html";
     private static final String PREFS_NAME = "lumina_prefs";
     private static final String KEY_SERVER_URL = "server_url";
+    private static final String KEY_SYNC_QUEUE = "offline_sync_queue";
 
     private WebView webView;
     private FrameLayout rootLayout;
     private LinearLayout splashOverlay;
-    private LinearLayout offlineOverlay;
     private ProgressBar loadingProgressBar;
     private TextView splashStatusText;
     private Button localDetectBtn;
 
     private String currentServerUrl;
     private boolean splashDismissed = false;
+    private boolean inOfflineMode = false;
+    private boolean onlineLoadCompleted = false;
     private long lastBackPressMs = 0L;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQ = 1001;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable onlineTimeoutRunnable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,8 +93,7 @@ public class MainActivity extends Activity {
 
         buildNativeShellUI();
         configureWebView();
-        probeLocalLanHub();
-        loadLuminaServer(currentServerUrl);
+        startSmartHybridRouting();
     }
 
     private void buildNativeShellUI() {
@@ -95,7 +106,6 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // Top subtle progress indicator
         loadingProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         loadingProgressBar.setMax(100);
         loadingProgressBar.setVisibility(View.GONE);
@@ -105,7 +115,6 @@ public class MainActivity extends Activity {
         pbParams.gravity = Gravity.TOP;
         rootLayout.addView(loadingProgressBar, pbParams);
 
-        // Native Branded Splash Overlay
         splashOverlay = new LinearLayout(this);
         splashOverlay.setOrientation(LinearLayout.VERTICAL);
         splashOverlay.setGravity(Gravity.CENTER);
@@ -127,7 +136,7 @@ public class MainActivity extends Activity {
         splashOverlay.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("21 Cognitive Arenas • NeuroCanvas • Esports");
+        subtitle.setText("21 Cognitive Arenas • Hybrid Online + Offline");
         subtitle.setTextColor(Color.parseColor("#38bdf8"));
         subtitle.setTextSize(14);
         subtitle.setGravity(Gravity.CENTER);
@@ -135,14 +144,14 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         subParams.topMargin = dp(6);
-        subParams.bottomMargin = dp(24);
+        subParams.bottomMargin = dp(22);
         splashOverlay.addView(subtitle, subParams);
 
         ProgressBar spinner = new ProgressBar(this);
         splashOverlay.addView(spinner);
 
         splashStatusText = new TextView(this);
-        splashStatusText.setText("Connecting to Lumina Arena...");
+        splashStatusText.setText("Checking connectivity...");
         splashStatusText.setTextColor(Color.parseColor("#94a3b8"));
         splashStatusText.setTextSize(13);
         splashStatusText.setGravity(Gravity.CENTER);
@@ -152,72 +161,32 @@ public class MainActivity extends Activity {
         stParams.topMargin = dp(14);
         splashOverlay.addView(splashStatusText, stParams);
 
-        localDetectBtn = makeRoundedButton("📡 Local Offline Server Detected — Switch", "#10b981", "#090d16");
+        localDetectBtn = makeRoundedButton("📡 Local Offline Hub Detected", "#10b981", "#090d16");
         localDetectBtn.setVisibility(View.GONE);
         LinearLayout.LayoutParams ldParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        ldParams.topMargin = dp(18);
+        ldParams.topMargin = dp(16);
         localDetectBtn.setOnClickListener(v -> switchServerUrl(LOCAL_URL));
         splashOverlay.addView(localDetectBtn, ldParams);
+
+        Button offlineNowBtn = makeRoundedButton("🎨 Open Offline Studio Now", "#ec4899", "#ffffff");
+        LinearLayout.LayoutParams offParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        offParams.topMargin = dp(14);
+        offlineNowBtn.setOnClickListener(v -> enterOfflineMode("Switched to Offline Studio"));
+        splashOverlay.addView(offlineNowBtn, offParams);
 
         Button switchBtn = makeRoundedButton("⚙ Server Settings", "#1e293b", "#cbd5e1");
         LinearLayout.LayoutParams swParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        swParams.topMargin = dp(14);
+        swParams.topMargin = dp(10);
         switchBtn.setOnClickListener(v -> showServerDialog());
         splashOverlay.addView(switchBtn, swParams);
 
         rootLayout.addView(splashOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
-        // Native Offline / Retry Overlay
-        offlineOverlay = new LinearLayout(this);
-        offlineOverlay.setOrientation(LinearLayout.VERTICAL);
-        offlineOverlay.setGravity(Gravity.CENTER);
-        offlineOverlay.setBackgroundColor(Color.parseColor("#090d16"));
-        offlineOverlay.setPadding(dp(28), dp(28), dp(28), dp(28));
-        offlineOverlay.setVisibility(View.GONE);
-
-        TextView offTitle = new TextView(this);
-        offTitle.setText("⚡ Unable to Reach Lumina Server");
-        offTitle.setTextColor(Color.parseColor("#f8fafc"));
-        offTitle.setTextSize(20);
-        offTitle.setTypeface(null, Typeface.BOLD);
-        offTitle.setGravity(Gravity.CENTER);
-        offlineOverlay.addView(offTitle);
-
-        TextView offDesc = new TextView(this);
-        offDesc.setText("Check your internet connection or switch to a Zero-Cloud School LAN / Termux Hub.");
-        offDesc.setTextColor(Color.parseColor("#94a3b8"));
-        offDesc.setTextSize(14);
-        offDesc.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams odParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        odParams.topMargin = dp(10);
-        odParams.bottomMargin = dp(22);
-        offlineOverlay.addView(offDesc, odParams);
-
-        Button retryBtn = makeRoundedButton("🔄 Retry Connection", "#38bdf8", "#090d16");
-        retryBtn.setOnClickListener(v -> {
-            offlineOverlay.setVisibility(View.GONE);
-            loadLuminaServer(currentServerUrl);
-        });
-        offlineOverlay.addView(retryBtn);
-
-        Button lanBtn = makeRoundedButton("📡 Switch Server (Cloud / LAN Hub)", "#1e293b", "#f8fafc");
-        LinearLayout.LayoutParams lbParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lbParams.topMargin = dp(12);
-        lanBtn.setOnClickListener(v -> showServerDialog());
-        offlineOverlay.addView(lanBtn, lbParams);
-
-        rootLayout.addView(offlineOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
@@ -296,6 +265,9 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String url = uri.toString();
+                if (url.startsWith("file:///android_asset/")) {
+                    return false;
+                }
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     String host = uri.getHost() != null ? uri.getHost() : "";
                     if (url.contains("wa.me") || url.contains("whatsapp.com")) {
@@ -319,12 +291,14 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                offlineOverlay.setVisibility(View.GONE);
+                if (url != null && !url.startsWith("file:///android_asset/")) {
+                    onlineLoadCompleted = true;
+                    cancelOnlineTimeout();
+                }
                 dismissSplash();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     CookieManager.getInstance().flush();
                 }
-                // Bridge native print() cleanly into Android PrintManager
                 view.evaluateJavascript(
                         "window.print = function(){ if(window.LuminaAndroidBridge){ window.LuminaAndroidBridge.printPage(); } };",
                         null
@@ -335,9 +309,8 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    if (request != null && request.isForMainFrame()) {
-                        dismissSplash();
-                        offlineOverlay.setVisibility(View.VISIBLE);
+                    if (request != null && request.isForMainFrame() && !inOfflineMode) {
+                        enterOfflineMode("Connection unavailable — launched Offline Studio");
                     }
                 }
             }
@@ -366,35 +339,96 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void loadLuminaServer(String url) {
+    private void startSmartHybridRouting() {
+        new Thread(() -> {
+            boolean localUp = isHealthOk(LOCAL_URL);
+            boolean netUp = isNetworkAvailable();
+
+            runOnUiThread(() -> {
+                if (localUp && !LOCAL_URL.equals(currentServerUrl) && localDetectBtn != null) {
+                    localDetectBtn.setVisibility(View.VISIBLE);
+                }
+                if (LOCAL_URL.equals(currentServerUrl) && localUp) {
+                    loadOnlineServer(LOCAL_URL);
+                } else if (netUp) {
+                    loadOnlineServer(currentServerUrl);
+                } else if (localUp) {
+                    loadOnlineServer(LOCAL_URL);
+                } else {
+                    enterOfflineMode("No data detected — Offline Cognitive Suite active");
+                }
+            });
+        }).start();
+    }
+
+    private boolean isHealthOk(String baseUrl) {
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(baseUrl + "/health").openConnection();
+            conn.setConnectTimeout(800);
+            conn.setReadTimeout(800);
+            int code = conn.getResponseCode();
+            conn.disconnect();
+            return code == 200;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isNetworkAvailable() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network nw = cm.getActiveNetwork();
+                if (nw == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(nw);
+                return caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+            } else {
+                NetworkInfo info = cm.getActiveNetworkInfo();
+                return info != null && info.isConnected();
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void loadOnlineServer(String url) {
+        inOfflineMode = false;
+        onlineLoadCompleted = false;
         splashStatusText.setText("Connecting to " + url + " ...");
         webView.loadUrl(url);
-        new Handler(Looper.getMainLooper()).postDelayed(this::dismissSplash, 9000);
+        cancelOnlineTimeout();
+        onlineTimeoutRunnable = () -> {
+            if (!onlineLoadCompleted && !inOfflineMode) {
+                enterOfflineMode("Server slow or unreachable — switched to Offline Studio");
+            }
+        };
+        mainHandler.postDelayed(onlineTimeoutRunnable, 8000);
+    }
+
+    private void cancelOnlineTimeout() {
+        if (onlineTimeoutRunnable != null) {
+            mainHandler.removeCallbacks(onlineTimeoutRunnable);
+            onlineTimeoutRunnable = null;
+        }
+    }
+
+    private void enterOfflineMode(String toastMsg) {
+        cancelOnlineTimeout();
+        inOfflineMode = true;
+        webView.loadUrl(OFFLINE_ASSET_URL);
+        dismissSplash();
+        if (toastMsg != null && !toastMsg.isEmpty()) {
+            Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void dismissSplash() {
         if (splashDismissed) return;
         splashDismissed = true;
-        splashOverlay.animate().alpha(0f).setDuration(260).withEndAction(() -> splashOverlay.setVisibility(View.GONE)).start();
-    }
-
-    private void probeLocalLanHub() {
-        new Thread(() -> {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(LOCAL_URL + "/health").openConnection();
-                conn.setConnectTimeout(900);
-                conn.setReadTimeout(900);
-                if (conn.getResponseCode() == 200) {
-                    runOnUiThread(() -> {
-                        if (!LOCAL_URL.equals(currentServerUrl) && localDetectBtn != null) {
-                            localDetectBtn.setVisibility(View.VISIBLE);
-                        }
-                    });
-                }
-                conn.disconnect();
-            } catch (Exception ignored) {
-            }
-        }).start();
+        splashOverlay.animate().alpha(0f).setDuration(240).withEndAction(() -> splashOverlay.setVisibility(View.GONE)).start();
     }
 
     private void switchServerUrl(String url) {
@@ -404,24 +438,23 @@ public class MainActivity extends Activity {
         }
         currentServerUrl = clean;
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_SERVER_URL, clean).apply();
-        offlineOverlay.setVisibility(View.GONE);
         splashDismissed = false;
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
-        loadLuminaServer(clean);
+        loadOnlineServer(clean);
     }
 
     private void showServerDialog() {
         AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle("Lumina Server Endpoint");
+        b.setTitle("Lumina Mode & Server");
         final EditText input = new EditText(this);
         input.setText(currentServerUrl);
         input.setHint("http://192.168.1.50:8080");
         b.setView(input);
 
-        b.setPositiveButton("Connect", (d, w) -> switchServerUrl(input.getText().toString()));
-        b.setNeutralButton("Use Cloud", (d, w) -> switchServerUrl(CLOUD_URL));
-        b.setNegativeButton("Local Hub (127.0.0.1)", (d, w) -> switchServerUrl(LOCAL_URL));
+        b.setPositiveButton("Connect URL", (d, w) -> switchServerUrl(input.getText().toString()));
+        b.setNeutralButton("Offline Studio", (d, w) -> enterOfflineMode("Offline Cognitive Suite active"));
+        b.setNegativeButton("Cloud Default", (d, w) -> switchServerUrl(CLOUD_URL));
         b.show();
     }
 
@@ -501,6 +534,50 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void appendOfflineSyncEvent(final String jsonEvent) {
+            try {
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                String raw = prefs.getString(KEY_SYNC_QUEUE, "[]");
+                JSONArray arr = new JSONArray(raw);
+                arr.put(new JSONObject(jsonEvent));
+                while (arr.length() > 40) {
+                    arr.remove(0);
+                }
+                prefs.edit().putString(KEY_SYNC_QUEUE, arr.toString()).apply();
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public String getOfflineSyncQueue() {
+            return getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_SYNC_QUEUE, "[]");
+        }
+
+        @JavascriptInterface
+        public void clearOfflineSyncQueue() {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_SYNC_QUEUE).apply();
+        }
+
+        @JavascriptInterface
+        public void goOnline() {
+            runOnUiThread(() -> {
+                if (!isNetworkAvailable() && !isHealthOkSync()) {
+                    Toast.makeText(MainActivity.this, "Turn on mobile data or Wi-Fi to go online", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                splashDismissed = false;
+                splashOverlay.setAlpha(1f);
+                splashOverlay.setVisibility(View.VISIBLE);
+                loadOnlineServer(currentServerUrl);
+            });
+        }
+
+        @JavascriptInterface
+        public void goOffline() {
+            runOnUiThread(() -> enterOfflineMode("Switched to Offline Studio"));
+        }
+
+        @JavascriptInterface
         public void openServerSettings() {
             runOnUiThread(MainActivity.this::showServerDialog);
         }
@@ -518,5 +595,13 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private boolean isHealthOkSync() {
+        final boolean[] ok = {false};
+        Thread t = new Thread(() -> ok[0] = isHealthOk(LOCAL_URL));
+        t.start();
+        try { t.join(900); } catch (InterruptedException ignored) {}
+        return ok[0];
     }
 }

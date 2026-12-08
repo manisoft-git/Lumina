@@ -531,4 +531,60 @@ class TestTalentArenasAndInbox(unittest.TestCase):
         self.assertIn(b'/download/Lumina.apk', home_resp.data)
         self.assertIn(b'openLuminaAppModal', home_resp.data)
 
+    def test_offline_studio_and_cross_origin_sync(self):
+        """Verify /offline-studio works publicly without login, matches Android asset, and /api/offline/sync records & deduplicates XP."""
+        # Public access without login
+        pub_client = self.app.test_client()
+        off_resp = pub_client.get('/offline-studio')
+        self.assertEqual(off_resp.status_code, 200)
+        self.assertIn(b'NeuroCanvas Offline Studio', off_resp.data)
+        self.assertIn(b'Offline Math Sprint', off_resp.data)
+        self.assertIn(b'appendOfflineSyncEvent', off_resp.data)
+
+        # Verify Android asset matches static/offline_studio.html
+        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+        static_off = open(os.path.join(base_dir, 'static', 'offline_studio.html'), 'rb').read()
+        apk_off = open(os.path.join(base_dir, 'android', 'app', 'src', 'main', 'assets', 'offline', 'index.html'), 'rb').read()
+        self.assertEqual(static_off, apk_off)
+
+        # Verify sw.js references /offline-studio fallback
+        sw_resp = pub_client.get('/sw.js')
+        self.assertEqual(sw_resp.status_code, 200)
+        self.assertIn(b'/offline-studio', sw_resp.data)
+
+        # Verify /api/offline/sync requires auth and deduplicates
+        with self.client.session_transaction() as sess:
+            sess['_user_id'] = str(self.uid)
+
+        payload = {
+            'events': [
+                {
+                    'arena_type': 'drawing',
+                    'title': 'Offline NeuroCanvas Trace: 88%',
+                    'metric_value': '88/100',
+                    'score': 88,
+                    'xp_delta': 88,
+                    'played_at': '2026-12-08T11:45:00.000Z'
+                },
+                {
+                    'arena_type': 'math',
+                    'title': 'Offline Math Sprint: 45 Pts',
+                    'metric_value': '45 Pts',
+                    'score': 45,
+                    'xp_delta': 90,
+                    'played_at': '2026-12-08T11:46:00.000Z'
+                }
+            ]
+        }
+        sync1 = self.client.post('/api/offline/sync', json=payload).get_json()
+        self.assertEqual(sync1.get('status'), 'ok')
+        self.assertEqual(sync1.get('synced_count'), 2)
+        self.assertEqual(sync1.get('total_xp_awarded'), 178)
+
+        # Re-posting same events must be idempotent (0 duplicate XP)
+        sync2 = self.client.post('/api/offline/sync', json=payload).get_json()
+        self.assertEqual(sync2.get('status'), 'ok')
+        self.assertEqual(sync2.get('synced_count'), 0)
+        self.assertEqual(sync2.get('total_xp_awarded'), 0)
+
 

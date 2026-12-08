@@ -2717,6 +2717,78 @@ def register_routes(app):
     def manifest_json():
         return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
 
+    @app.route("/offline-studio")
+    @app.route("/offline_studio")
+    def offline_studio():
+        """Self-contained zero-network cognitive suite for offline PWA & APK sessions."""
+        return send_from_directory("static", "offline_studio.html")
+
+    @app.route("/api/offline/sync", methods=["POST"])
+    @login_required
+    def api_offline_sync():
+        """Syncs queued offline cognitive sessions back to the student's Lumina account."""
+        data = request.get_json(silent=True) or {}
+        events = data.get("events", [])
+        if not isinstance(events, list):
+            return jsonify({"error": "Invalid events payload"}), 400
+
+        allowed_arenas = {
+            "drawing", "typing", "math", "memory", "reaction",
+            "neurobeat", "neurofocus", "logic_gate", "cipher_quest"
+        }
+        synced = 0
+        total_xp = 0
+        for raw in events[:25]:
+            if not isinstance(raw, dict):
+                continue
+            arena = str(raw.get("arena_type", "typing")).strip().lower()
+            if arena not in allowed_arenas:
+                arena = "typing"
+            title = str(raw.get("title", f"Offline {arena.title()} Session"))[:100].strip()
+            metric = str(raw.get("metric_value", "Completed"))[:50].strip()
+            played_at = str(raw.get("played_at", ""))[:40].strip()
+            try:
+                score_val = max(0, min(1000, int(raw.get("score", 50))))
+            except (TypeError, ValueError):
+                score_val = 50
+            try:
+                xp_delta = max(5, min(200, int(raw.get("xp_delta", 25))))
+            except (TypeError, ValueError):
+                xp_delta = 25
+
+            src_ref = f"offline:{arena}:{played_at}:{score_val}" if played_at else None
+            # Check deduplication before awarding XP
+            already = None
+            if src_ref:
+                already = db_fetchone(
+                    "SELECT id FROM student_activity_history WHERE user_id=? AND source_ref=?",
+                    (current_user.id, src_ref)
+                )
+            if already:
+                continue
+
+            hid = record_activity(
+                user_id=current_user.id,
+                arena_type=arena,
+                title=title,
+                description=f"Synced from Lumina Offline Cognitive Suite ({metric}).",
+                metric_value=metric,
+                metric_unit=arena.title(),
+                score_points=score_val * 5,
+                tier="gold" if score_val >= 80 else "silver",
+                source_ref=src_ref
+            )
+            if hid:
+                award_xp(current_user.id, xp_delta)
+                synced += 1
+                total_xp += xp_delta
+
+        if synced > 0:
+            check_badges(current_user.id)
+            invalidate_profile_cache(current_user.id)
+
+        return jsonify({"status": "ok", "synced_count": synced, "total_xp_awarded": total_xp})
+
     @app.route("/sw.js")
     def service_worker():
         response = make_response(send_from_directory("static", "sw.js", mimetype="application/javascript"))

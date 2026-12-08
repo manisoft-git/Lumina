@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#090d16">
+<title>Lumina — Offline Cognitive Suite</title>
+<style>
+:root {
+    --bg: #080c14;
+    --surface: #0f172a;
+    --surface2: #1e293b;
+    --border: rgba(255,255,255,0.1);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #38bdf8;
+    --accent: #10b981;
+    --pink: #ec4899;
+    --amber: #f59e0b;
+    --purple: #a855f7;
+    --danger: #ef4444;
+    --radius: 16px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
+}
+.topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(9, 13, 22, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 1.08rem; }
+.badge-pill {
+    font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    background: rgba(245,158,11,0.16); color: var(--amber); border: 1px solid rgba(245,158,11,0.4);
+}
+.badge-pill.online {
+    background: rgba(16,185,129,0.18); color: #34d399; border-color: rgba(16,185,129,0.5);
+}
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn {
+    border: none; border-radius: 12px; padding: 9px 14px; font-weight: 800; font-size: 0.84rem;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: transform 0.12s ease, opacity 0.15s ease; min-height: 40px;
+    color: var(--text); background: var(--surface2); border: 1px solid var(--border);
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff; border: none; }
+.btn-accent { background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: none; }
+.btn-pink { background: linear-gradient(135deg, #ec4899, #8b5cf6); color: #fff; border: none; }
+.btn-amber { background: linear-gradient(135deg, #f59e0b, #d97706); color: #090d16; border: none; }
+
+.container { max-width: 960px; margin: 0 auto; padding: 16px 14px 80px; }
+.stats-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 10px; margin-bottom: 18px;
+}
+.stat-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px;
+}
+.stat-lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; }
+.stat-val { font-size: 1.45rem; font-weight: 900; margin-top: 2px; color: var(--primary); }
+
+.tabs-bar {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 16px;
+    scrollbar-width: none;
+}
+.tabs-bar::-webkit-scrollbar { display: none; }
+.tab-btn {
+    white-space: nowrap; padding: 9px 16px; border-radius: 999px; font-weight: 800; font-size: 0.84rem;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+}
+.tab-btn.active {
+    background: rgba(56,189,248,0.18); border-color: var(--primary); color: var(--primary);
+}
+
+.arena-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px;
+}
+.arena-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+}
+.arena-card h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+.arena-card p { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
+
+.panel {
+    display: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+}
+.panel.active { display: block; }
+.panel-head {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
+}
+
+/* NeuroCanvas */
+.draw-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.swatch {
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer;
+}
+.swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--primary); transform: scale(1.12); }
+.canvas-wrap {
+    position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 280px;
+    background: #0b1120; border: 2px solid rgba(255,255,255,0.16); border-radius: 14px;
+    overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#off-guide { pointer-events: none; z-index: 2; }
+#off-draw { z-index: 3; cursor: crosshair; }
+
+/* Typing */
+.typing-passage {
+    background: #090d16; border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; font-family: ui-monospace, monospace; font-size: 1.05rem; line-height: 1.65;
+    margin-bottom: 12px; user-select: none;
+}
+.ch-ok { color: #34d399; }
+.ch-err { color: #f87171; background: rgba(239,68,68,0.22); border-radius: 3px; }
+.ch-cur { border-bottom: 2px solid var(--primary); color: #fff; }
+.input-box {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+    background: #090d16; color: var(--text); font-size: 1rem; font-family: inherit;
+}
+
+/* Memory & NeuroBeat Pads */
+.pads-2x2 {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 380px; margin: 16px auto;
+}
+.pad-tile {
+    height: 115px; border-radius: 18px; border: none; font-size: 1.15rem; font-weight: 900;
+    color: #fff; cursor: pointer; transition: transform 0.1s ease, filter 0.12s ease;
+}
+.pad-tile.lit { filter: brightness(1.7); transform: scale(1.04); box-shadow: 0 0 28px currentColor; }
+
+/* Reaction Zone */
+.react-zone {
+    border-radius: 18px; min-height: 220px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    font-size: 1.4rem; font-weight: 900; cursor: pointer; user-select: none;
+    background: #1e293b; border: 2px solid var(--border);
+}
+.react-zone.wait { background: #991b1b; border-color: #ef4444; }
+.react-zone.go { background: #065f46; border-color: #10b981; }
+
+/* Calc & Tools */
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.calc-keys button { min-height: 46px; font-size: 1.05rem; font-weight: 800; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; }
+.toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 999;
+    background: linear-gradient(135deg, #10b981, #0284c7); color: #fff; font-weight: 800;
+    padding: 10px 20px; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    display: none; font-size: 0.88rem; white-space: nowrap;
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <span>⚡ Lumina</span>
+        <span class="badge-pill" id="conn-pill">📡 OFFLINE MODE</span>
+    </div>
+    <div class="top-actions">
+        <button type="button" class="btn btn-accent" id="go-online-btn" onclick="tryGoOnline()">🌐 Go Online / Sync</button>
+        <button type="button" class="btn" id="server-cfg-btn" style="display:none;" onclick="openServerCfg()">⚙ Server</button>
+    </div>
+</header>
+
+<main class="container">
+    <!-- Offline Stats HUD -->
+    <div class="stats-strip">
+        <div class="stat-box">
+            <div class="stat-lbl">Offline Level</div>
+            <div class="stat-val" id="hud-level">Lv. 1</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-lbl">Offline XP</div>
+            <div class="stat-val" id="hud-xp" style="color:var(--amber);">0 XP</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-lbl">Sessions Done</div>
+            <div class="stat-val" id="hud-sessions" style="color:var(--accent);">0</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-lbl">Pending Cloud Sync</div>
+            <div class="stat-val" id="hud-queue" style="color:var(--pink);">0 queued</div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs-bar">
+        <button type="button" class="tab-btn active" onclick="showTab('hub', this)">🎮 Offline Arenas</button>
+        <button type="button" class="tab-btn" onclick="showTab('draw', this)">🎨 NeuroCanvas</button>
+        <button type="button" class="tab-btn" onclick="showTab('typing', this)">⌨️ Speed Typing</button>
+        <button type="button" class="tab-btn" onclick="showTab('math', this)">🧮 Math Sprint</button>
+        <button type="button" class="tab-btn" onclick="showTab('memory', this)">🧠 Memory &amp; Beat</button>
+        <button type="button" class="tab-btn" onclick="showTab('reaction', this)">⚡ Reflexes</button>
+        <button type="button" class="tab-btn" onclick="showTab('focus', this)">🎯 Stroop Focus</button>
+        <button type="button" class="tab-btn" onclick="showTab('logic', this)">🔌 Logic &amp; Cipher</button>
+        <button type="button" class="tab-btn" onclick="showTab('tools', this)">🧰 Study Tools</button>
+    </div>
+
+    <!-- HUB TAB -->
+    <section class="panel active" id="tab-hub" style="background:transparent; border:none; padding:0;">
+        <div class="arena-grid">
+            <div class="arena-card" style="border-top:3px solid var(--pink);">
+                <div><h3>🎨 NeuroCanvas Drawing</h3><p>Trace precision calibration &amp; freehand symmetry studio with PNG export. Zero internet needed.</p></div>
+                <button type="button" class="btn btn-pink" onclick="openArena('draw')">Open Drawing Studio</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid var(--primary);">
+                <div><h3>⌨️ Speed Typing Sprint</h3><p>Practice academic &amp; code passages offline with live WPM, net WPM, and accuracy telemetry.</p></div>
+                <button type="button" class="btn btn-primary" onclick="openArena('typing')">Start Typing</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid var(--accent);">
+                <div><h3>🧮 Math Sprint (60s)</h3><p>Infinite procedural arithmetic, percentages, and algebra sprint under clock pressure.</p></div>
+                <button type="button" class="btn btn-accent" onclick="openArena('math')">Launch Math Sprint</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid var(--purple);">
+                <div><h3>🧠 Memory &amp; 🎵 NeuroBeat</h3><p>Visual &amp; Web Audio pitch working memory sequence trainer (works offline with pure audio synthesis).</p></div>
+                <button type="button" class="btn btn-pink" onclick="openArena('memory')">Train Memory Span</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid var(--amber);">
+                <div><h3>⚡ Perceptual Reflexes</h3><p>5-round millisecond reaction calibration to test visual stimulus speed.</p></div>
+                <button type="button" class="btn btn-amber" onclick="openArena('reaction')">Test Reflexes</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid var(--danger);">
+                <div><h3>🎯 NeuroFocus Stroop</h3><p>10-trial Stroop color-word &amp; arrow flanker executive inhibition challenge.</p></div>
+                <button type="button" class="btn btn-primary" onclick="openArena('focus')">Train Focus</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid #06b6d4;">
+                <div><h3>🔌 LogicGate &amp; 🔐 Ciphers</h3><p>Toggle live Boolean gate circuits (AND/OR/XOR/NAND) and crack Caesar/Atbash ciphers.</p></div>
+                <button type="button" class="btn btn-accent" onclick="openArena('logic')">Solve Logic &amp; Ciphers</button>
+            </div>
+            <div class="arena-card" style="border-top:3px solid #64748b;">
+                <div><h3>🧰 Study Tools &amp; Focus Timer</h3><p>Pomodoro timer with 432Hz Focus Soundscape, quick scientific calculator, and saved scratchpad notes.</p></div>
+                <button type="button" class="btn" onclick="openArena('tools')">Open Student Toolkit</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- DRAWING TAB -->
+    <section class="panel" id="tab-draw">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">🎨 NeuroCanvas Offline Studio</h2><small style="color:var(--muted);">Freehand Symmetry &amp; Precision Trace Calibration</small></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-pink" id="draw-mode-btn" onclick="toggleTraceChallenge()">📐 Trace Challenge</button>
+                <button type="button" class="btn btn-accent" id="draw-eval-btn" style="display:none;" onclick="evaluateOfflineTrace()">✅ Score Trace</button>
+                <button type="button" class="btn" onclick="undoDraw()">↩️ Undo</button>
+                <button type="button" class="btn" onclick="clearDraw()">🗑️ Clear</button>
+                <button type="button" class="btn btn-primary" onclick="exportDrawPNG()">💾 PNG</button>
+            </div>
+        </div>
+        <div class="draw-tools">
+            <div id="draw-swatches" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <select id="draw-brush-mode" class="input-box" style="width:auto; padding:6px 10px;">
+                <option value="pen">✒️ Pen</option>
+                <option value="neon">✨ Neon</option>
+                <option value="eraser">🧽 Eraser</option>
+            </select>
+            <select id="draw-sym" class="input-box" style="width:auto; padding:6px 10px;">
+                <option value="1">1x</option>
+                <option value="2">2x Mirror</option>
+                <option value="4">4x Mandala</option>
+                <option value="6">6x Star</option>
+                <option value="8">8x Kaleid</option>
+            </select>
+            <input type="range" id="draw-size" min="2" max="24" value="5" style="width:100px;">
+        </div>
+        <div class="canvas-wrap" id="off-stage">
+            <canvas id="off-guide"></canvas>
+            <canvas id="off-draw"></canvas>
+        </div>
+        <div id="draw-status" style="margin-top:10px; font-weight:700; color:var(--primary);"></div>
+    </section>
+
+    <!-- TYPING TAB -->
+    <section class="panel" id="tab-typing">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">⌨️ Offline Speed Typing</h2><small style="color:var(--muted);">Live WPM &amp; Precision Telemetry</small></div>
+            <div style="display:flex; gap:10px; font-weight:800;">
+                <span style="color:var(--primary);">WPM: <span id="typ-wpm">0</span></span>
+                <span style="color:var(--accent);">Acc: <span id="typ-acc">100%</span></span>
+                <button type="button" class="btn" onclick="initTypingRound()">🔄 New Passage</button>
+            </div>
+        </div>
+        <div class="typing-passage" id="typ-display"></div>
+        <input type="text" id="typ-input" class="input-box" placeholder="Start typing the passage above..." oninput="onTypeInput(this.value)" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div id="typ-result" style="margin-top:12px; font-weight:800; color:var(--accent);"></div>
+    </section>
+
+    <!-- MATH TAB -->
+    <section class="panel" id="tab-math">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">🧮 Offline Math Sprint</h2><small style="color:var(--muted);">60-Second Mental Arithmetic</small></div>
+            <div style="display:flex; gap:12px; align-items:center; font-weight:800;">
+                <span style="color:var(--amber);">⏱️ <span id="mth-time">60</span>s</span>
+                <span style="color:var(--accent);">Score: <span id="mth-score">0</span></span>
+                <button type="button" class="btn btn-accent" onclick="startMathSprint()">Start 60s</button>
+            </div>
+        </div>
+        <div id="mth-question" style="font-size:2.1rem; font-weight:900; text-align:center; padding:24px 10px;">Tap Start 60s</div>
+        <div id="mth-options" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; max-width:460px; margin:0 auto;"></div>
+        <div id="mth-msg" style="text-align:center; margin-top:14px; font-weight:800;"></div>
+    </section>
+
+    <!-- MEMORY & NEUROBEAT TAB -->
+    <section class="panel" id="tab-memory">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">🧠 Memory Palace &amp; 🎵 NeuroBeat</h2><small style="color:var(--muted);">Visual + Synthesized Audio Span</small></div>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <span style="font-weight:800; color:var(--primary);">Span: <span id="mem-span">3</span></span>
+                <button type="button" class="btn btn-pink" onclick="startMemoryRound()">Start Sequence</button>
+            </div>
+        </div>
+        <div id="mem-status" style="text-align:center; font-weight:800; color:var(--amber);">Tap Start Sequence to listen &amp; watch</div>
+        <div class="pads-2x2">
+            <button type="button" class="pad-tile" id="mpad-0" style="background:linear-gradient(135deg,#ef4444,#b91c1c); color:#fff;" onclick="tapMemPad(0)">C4 • RED</button>
+            <button type="button" class="pad-tile" id="mpad-1" style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff;" onclick="tapMemPad(1)">E4 • GOLD</button>
+            <button type="button" class="pad-tile" id="mpad-2" style="background:linear-gradient(135deg,#10b981,#059669); color:#fff;" onclick="tapMemPad(2)">G4 • MINT</button>
+            <button type="button" class="pad-tile" id="mpad-3" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8); color:#fff;" onclick="tapMemPad(3)">C5 • CYAN</button>
+        </div>
+    </section>
+
+    <!-- REACTION TAB -->
+    <section class="panel" id="tab-reaction">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">⚡ Offline Reflex Test</h2><small style="color:var(--muted);">5-Trial Millisecond Calibration</small></div>
+            <div style="font-weight:800; color:var(--primary);">Round: <span id="rct-round">0/5</span></div>
+        </div>
+        <div class="react-zone" id="rct-box" onclick="handleReactTap()">Tap Here to Begin Reflex Calibration</div>
+        <div id="rct-history" style="margin-top:14px; font-weight:700; text-align:center; color:var(--accent);"></div>
+    </section>
+
+    <!-- FOCUS STROOP TAB -->
+    <section class="panel" id="tab-focus">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">🎯 NeuroFocus Stroop &amp; Flanker</h2><small style="color:var(--muted);">10 Rapid Inhibition Trials</small></div>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <span style="font-weight:800; color:var(--accent);">Hits: <span id="foc-hits">0/10</span></span>
+                <button type="button" class="btn btn-primary" onclick="startFocus()">Start Focus</button>
+            </div>
+        </div>
+        <div id="foc-rule" style="text-align:center; font-weight:900; color:var(--primary); margin-bottom:10px;">TAP THE INK COLOR</div>
+        <div id="foc-word" style="text-align:center; font-size:2.8rem; font-weight:900; background:#090d16; border-radius:14px; padding:28px; margin:0 auto 16px; max-width:440px;">READY</div>
+        <div id="foc-opts" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:440px; margin:0 auto;"></div>
+        <div id="foc-msg" style="text-align:center; margin-top:12px; font-weight:800;"></div>
+    </section>
+
+    <!-- LOGIC & CIPHER TAB -->
+    <section class="panel" id="tab-logic">
+        <div class="panel-head">
+            <div><h2 style="margin:0;">🔌 Boolean Logic &amp; 🔐 Cipher Lab</h2><small style="color:var(--muted);">Interactive Digital Gates + Cryptograms</small></div>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-primary" onclick="newLogicPuzzle()">🔌 New Circuit</button>
+                <button type="button" class="btn btn-accent" onclick="newCipherPuzzle()">🔐 New Cipher</button>
+            </div>
+        </div>
+        <div id="log-stage" style="background:#090d16; border-radius:14px; padding:18px; text-align:center; margin-bottom:14px;"></div>
+        <div id="log-controls" style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;"></div>
+        <div id="log-feedback" style="text-align:center; margin-top:12px; font-weight:800;"></div>
+    </section>
+
+    <!-- TOOLS TAB -->
+    <section class="panel" id="tab-tools">
+        <div class="tools-grid">
+            <!-- Pomodoro & 432Hz -->
+            <div style="background:#090d16; border:1px solid var(--border); border-radius:14px; padding:16px;">
+                <h3 style="margin-top:0;">⏱️ Focus Timer &amp; 432Hz Drone</h3>
+                <div id="pom-display" style="font-size:2.6rem; font-weight:900; font-family:monospace; color:var(--primary); text-align:center; margin:12px 0;">25:00</div>
+                <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-accent" onclick="togglePomodoro()" id="pom-btn">▶ Start 25m</button>
+                    <button type="button" class="btn" onclick="resetPomodoro(25)">25m</button>
+                    <button type="button" class="btn" onclick="resetPomodoro(5)">5m Break</button>
+                    <button type="button" class="btn btn-pink" onclick="toggle432Hz()" id="drone-btn">🎵 432Hz Off</button>
+                </div>
+            </div>
+            <!-- Calculator -->
+            <div style="background:#090d16; border:1px solid var(--border); border-radius:14px; padding:16px;">
+                <h3 style="margin-top:0;">🧮 Quick Study Calculator</h3>
+                <input type="text" id="calc-disp" class="input-box" style="font-family:monospace; font-size:1.3rem; text-align:right;" readonly value="0">
+                <div class="calc-keys">
+                    <button type="button" onclick="calcKey('7')">7</button><button type="button" onclick="calcKey('8')">8</button><button type="button" onclick="calcKey('9')">9</button><button type="button" onclick="calcKey('/')">÷</button>
+                    <button type="button" onclick="calcKey('4')">4</button><button type="button" onclick="calcKey('5')">5</button><button type="button" onclick="calcKey('6')">6</button><button type="button" onclick="calcKey('*')">×</button>
+                    <button type="button" onclick="calcKey('1')">1</button><button type="button" onclick="calcKey('2')">2</button><button type="button" onclick="calcKey('3')">3</button><button type="button" onclick="calcKey('-')">−</button>
+                    <button type="button" onclick="calcKey('C')">C</button><button type="button" onclick="calcKey('0')">0</button><button type="button" onclick="calcKey('.')">.</button><button type="button" onclick="calcKey('+')">+</button>
+                </div>
+                <button type="button" class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="calcEval()">=</button>
+            </div>
+        </div>
+        <!-- Scratchpad -->
+        <div style="background:#090d16; border:1px solid var(--border); border-radius:14px; padding:16px; margin-top:16px;">
+            <h3 style="margin-top:0;">📝 Offline Study Scratchpad (Auto-Saved)</h3>
+            <textarea id="study-notes" class="input-box" rows="5" placeholder="Write formulas, vocabulary, or revision notes offline..." oninput="saveStudyNotes()"></textarea>
+        </div>
+    </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// === WEB AUDIO SYNTHESIS ===
+let _ctx = null;
+function audioCtx() {
+    if (!_ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) _ctx = new AC();
+    }
+    if (_ctx && _ctx.state === 'suspended') _ctx.resume().catch(()=>{});
+    return _ctx;
+}
+function beep(freq, dur = 0.12, type = 'sine', vol = 0.08) {
+    try {
+        const c = audioCtx(); if (!c) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(); o.stop(c.currentTime + dur);
+    } catch (e) {}
+}
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 2800);
+}
+
+// === OFFLINE PERSISTENCE & CROSS-ORIGIN SYNC QUEUE ===
+function loadState() {
+    try {
+        return JSON.parse(localStorage.getItem('lumina_offline_state') || '{"xp":0,"sessions":0}');
+    } catch (e) { return { xp: 0, sessions: 0 }; }
+}
+function saveState(st) {
+    localStorage.setItem('lumina_offline_state', JSON.stringify(st));
+    renderHUD();
+}
+function getQueueCount() {
+    if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.getOfflineSyncQueue === 'function') {
+        try { return JSON.parse(window.LuminaAndroidBridge.getOfflineSyncQueue() || '[]').length; } catch(e) {}
+    }
+    try { return JSON.parse(localStorage.getItem('lumina_sync_queue') || '[]').length; } catch(e) { return 0; }
+}
+function recordOfflineSession(arena_type, title, metric_value, score, xp_delta) {
+    const st = loadState();
+    st.xp = (st.xp || 0) + xp_delta;
+    st.sessions = (st.sessions || 0) + 1;
+    saveState(st);
+
+    const evt = {
+        arena_type, title, metric_value,
+        score: Math.round(score),
+        xp_delta: Math.min(200, Math.max(5, Math.round(xp_delta))),
+        played_at: new Date().toISOString()
+    };
+    try {
+        const q = JSON.parse(localStorage.getItem('lumina_sync_queue') || '[]');
+        q.push(evt);
+        localStorage.setItem('lumina_sync_queue', JSON.stringify(q.slice(-40)));
+    } catch(e) {}
+    if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.appendOfflineSyncEvent === 'function') {
+        try { window.LuminaAndroidBridge.appendOfflineSyncEvent(JSON.stringify(evt)); } catch(e) {}
+    }
+    renderHUD();
+    showToast(`+${xp_delta} Offline XP saved!`);
+}
+function renderHUD() {
+    const st = loadState();
+    const lvl = Math.max(1, Math.floor(Math.pow((st.xp || 0) / 300, 0.6)) + 1);
+    document.getElementById('hud-level').textContent = 'Lv. ' + lvl;
+    document.getElementById('hud-xp').textContent = (st.xp || 0) + ' XP';
+    document.getElementById('hud-sessions').textContent = st.sessions || 0;
+    document.getElementById('hud-queue').textContent = getQueueCount() + ' queued';
+}
+
+function updateConnBadge() {
+    const online = navigator.onLine;
+    const p = document.getElementById('conn-pill');
+    p.textContent = online ? '🟢 DATA DETECTED (TAP GO ONLINE)' : '📡 OFFLINE MODE';
+    p.classList.toggle('online', online);
+}
+window.addEventListener('online', updateConnBadge);
+window.addEventListener('offline', updateConnBadge);
+
+function tryGoOnline() {
+    if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.goOnline === 'function') {
+        window.LuminaAndroidBridge.goOnline();
+    } else {
+        window.location.href = '/';
+    }
+}
+function openServerCfg() {
+    if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.openServerSettings === 'function') {
+        window.LuminaAndroidBridge.openServerSettings();
+    }
+}
+
+// === TABS ===
+function showTab(id, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (id === 'draw') setTimeout(resizeDrawCanvas, 30);
+    if (id === 'typing' && !typTarget) initTypingRound();
+    if (id === 'logic' && !document.getElementById('log-stage').innerHTML) newLogicPuzzle();
+}
+function openArena(id) {
+    const btns = Array.from(document.querySelectorAll('.tab-btn'));
+    const match = btns.find(b => b.getAttribute('onclick').includes("'" + id + "'"));
+    showTab(id, match);
+}
+
+// === 1. NEUROCANVAS OFFLINE ===
+let dCanvas, dCtx, gCanvas, gCtx, dW = 720, dH = 540;
+let dColor = '#38bdf8', dActive = false, dStrokes = [], dCur = [], dUndo = [];
+let traceMode = false, traceIdx = 0;
+
+function buildTraceShape(idx) {
+    const pts = [];
+    if (idx % 3 === 0) {
+        // Star
+        const v = [];
+        for (let i = 0; i < 10; i++) {
+            const r = i % 2 === 0 ? 0.34 : 0.14;
+            const a = (i * Math.PI) / 5 - Math.PI / 2;
+            v.push([0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r]);
+        }
+        for (let i = 0; i < 10; i++) {
+            const a = v[i], b = v[(i + 1) % 10];
+            for (let s = 0; s <= 14; s++) pts.push({ x: a[0] + (b[0] - a[0]) * s / 14, y: a[1] + (b[1] - a[1]) * s / 14 });
+        }
+    } else if (idx % 3 === 1) {
+        for (let i = 0; i <= 90; i++) {
+            const a = (i / 90) * Math.PI * 2;
+            pts.push({ x: 0.5 + Math.cos(a) * 0.3, y: 0.5 + Math.sin(a) * 0.3 });
+        }
+    } else {
+        for (let i = 0; i <= 150; i++) {
+            const t = i / 150, a = t * 2.2 * Math.PI * 2, r = 0.04 + t * 0.32;
+            pts.push({ x: 0.5 + Math.cos(a) * r, y: 0.5 + Math.sin(a) * r });
+        }
+    }
+    return pts;
+}
+
+function initDrawSwatches() {
+    const sw = document.getElementById('draw-swatches');
+    if (sw.children.length) return;
+    ['#38bdf8','#ec4899','#10b981','#f59e0b','#a855f7','#f8fafc','#ef4444'].forEach((c, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'swatch' + (i === 0 ? ' active' : '');
+        b.style.background = c;
+        b.onclick = () => {
+            document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active'));
+            b.classList.add('active'); dColor = c;
+        };
+        sw.appendChild(b);
+    });
+}
+function resizeDrawCanvas() {
+    dCanvas = document.getElementById('off-draw');
+    gCanvas = document.getElementById('off-guide');
+    const st = document.getElementById('off-stage').getBoundingClientRect();
+    if (!st.width) return;
+    if (dCanvas.dataset.init) return;
+    dCanvas.dataset.init = '1';
+    dW = Math.max(320, Math.round(st.width));
+    dH = Math.max(260, Math.round(st.height));
+    [dCanvas, gCanvas].forEach(c => { c.width = dW; c.height = dH; });
+    dCtx = dCanvas.getContext('2d'); gCtx = gCanvas.getContext('2d');
+    clearDraw();
+    dCanvas.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        try { dCanvas.setPointerCapture(e.pointerId); } catch(_){}
+        dActive = true;
+        const p = drawPt(e); dCur = [p]; drawSym(p, { x: p.x + 0.1, y: p.y + 0.1 });
+    });
+    dCanvas.addEventListener('pointermove', e => {
+        if (!dActive) return; e.preventDefault();
+        const p = drawPt(e), prev = dCur[dCur.length - 1];
+        if (Math.hypot(p.x - prev.x, p.y - prev.y) >= 1.5) {
+            drawSym(prev, p); dCur.push(p);
+        }
+    });
+    const endDraw = () => {
+        if (!dActive) return; dActive = false;
+        if (dCur.length) { dStrokes.push(dCur); dUndo.push(dCanvas.toDataURL()); if (dUndo.length > 20) dUndo.shift(); }
+        dCur = [];
+    };
+    dCanvas.addEventListener('pointerup', endDraw);
+    dCanvas.addEventListener('pointercancel', endDraw);
+}
+function drawPt(e) {
+    const r = dCanvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * dW / r.width, y: (e.clientY - r.top) * dH / r.height, nx: (e.clientX - r.left) / r.width, ny: (e.clientY - r.top) / r.height };
+}
+function drawSym(p1, p2) {
+    const folds = traceMode ? 1 : (parseInt(document.getElementById('draw-sym').value, 10) || 1);
+    const sz = parseInt(document.getElementById('draw-size').value, 10) || 5;
+    const mode = document.getElementById('draw-brush-mode').value;
+    for (let k = 0; k < folds; k++) {
+        dCtx.save();
+        dCtx.translate(dW / 2, dH / 2); dCtx.rotate(k * Math.PI * 2 / folds); dCtx.translate(-dW / 2, -dH / 2);
+        dCtx.lineCap = 'round'; dCtx.lineJoin = 'round';
+        if (mode === 'eraser') { dCtx.strokeStyle = '#0b1120'; dCtx.lineWidth = sz * 2; }
+        else { dCtx.strokeStyle = dColor; dCtx.lineWidth = sz; if (mode === 'neon') { dCtx.shadowColor = dColor; dCtx.shadowBlur = sz * 2; } }
+        dCtx.beginPath(); dCtx.moveTo(p1.x, p1.y); dCtx.lineTo(p2.x, p2.y); dCtx.stroke();
+        dCtx.restore();
+    }
+}
+function clearDraw() {
+    if (!dCtx) return;
+    dCtx.fillStyle = '#0b1120'; dCtx.fillRect(0, 0, dW, dH);
+    dStrokes = []; dUndo = [dCanvas.toDataURL()];
+}
+function undoDraw() {
+    if (dUndo.length <= 1) return;
+    dUndo.pop(); if (dStrokes.length) dStrokes.pop();
+    const img = new Image();
+    img.onload = () => { dCtx.clearRect(0, 0, dW, dH); dCtx.drawImage(img, 0, 0, dW, dH); };
+    img.src = dUndo[dUndo.length - 1];
+}
+function toggleTraceChallenge() {
+    traceMode = !traceMode;
+    document.getElementById('draw-eval-btn').style.display = traceMode ? 'inline-flex' : 'none';
+    document.getElementById('draw-mode-btn').textContent = traceMode ? '🖌️ Freehand Mode' : '📐 Trace Challenge';
+    clearDraw();
+    gCtx.clearRect(0, 0, dW, dH);
+    if (traceMode) {
+        const pts = buildTraceShape(traceIdx);
+        gCtx.save(); gCtx.strokeStyle = 'rgba(56,189,248,0.5)'; gCtx.lineWidth = 4; gCtx.setLineDash([8, 6]);
+        gCtx.beginPath();
+        pts.forEach((p, i) => i ? gCtx.lineTo(p.x * dW, p.y * dH) : gCtx.moveTo(p.x * dW, p.y * dH));
+        gCtx.stroke(); gCtx.restore();
+        document.getElementById('draw-status').textContent = 'Trace the glowing cyan blueprint, then tap Score Trace!';
+    } else {
+        document.getElementById('draw-status').textContent = '';
+    }
+}
+function evaluateOfflineTrace() {
+    const target = buildTraceShape(traceIdx);
+    const drawn = dStrokes.flat();
+    if (drawn.length < 8) { showToast('Draw along the blueprint first!'); return; }
+    let sum = 0;
+    drawn.forEach(dp => {
+        let minD = 9;
+        target.forEach(tp => { const d = Math.hypot(dp.nx - tp.x, dp.ny - tp.y); if (d < minD) minD = d; });
+        sum += minD;
+    });
+    const acc = Math.round(100 * Math.exp(-Math.max(0, (sum / drawn.length) - 0.008) / 0.055));
+    let cov = 0;
+    target.forEach(tp => {
+        if (drawn.some(dp => Math.hypot(tp.x - dp.nx, tp.y - dp.ny) <= 0.065)) cov++;
+    });
+    const covPct = Math.round((cov / target.length) * 100);
+    const sc = Math.round(acc * 0.55 + covPct * 0.45);
+    document.getElementById('draw-status').textContent = `Trace Score: ${sc}/100 (Accuracy ${acc}%, Coverage ${covPct}%)`;
+    beep(784, 0.2, 'triangle');
+    recordOfflineSession('drawing', `Offline NeuroCanvas Trace: ${sc}%`, `${sc}/100`, sc, Math.max(25, sc));
+    traceIdx++;
+    setTimeout(() => { if (traceMode) { clearDraw(); gCtx.clearRect(0,0,dW,dH); traceMode = false; toggleTraceChallenge(); } }, 1200);
+}
+function exportDrawPNG() {
+    const url = dCanvas.toDataURL('image/png');
+    const fn = 'lumina-offline-' + Date.now() + '.png';
+    if (window.LuminaAndroidBridge && typeof window.LuminaAndroidBridge.saveBase64Png === 'function') {
+        window.LuminaAndroidBridge.saveBase64Png(url, fn);
+        recordOfflineSession('drawing', 'Offline NeuroCanvas Artwork', 'PNG Saved', 90, 45);
+        return;
+    }
+    const a = document.createElement('a'); a.href = url; a.download = fn; a.click();
+    recordOfflineSession('drawing', 'Offline NeuroCanvas Artwork', 'PNG Saved', 90, 45);
+}
+
+// === 2. OFFLINE TYPING ===
+const PASSAGES = [
+    "Education is the most powerful weapon which you can use to change the world. Focus builds true mastery.",
+    "The Analytical Engine weaves algebraic patterns just as the Jacquard loom weaves flowers and leaves.",
+    "def binary_search(arr, target): low, high = 0, len(arr) - 1; return mid if arr[mid] == target else -1",
+    "Neuroplasticity allows the human brain to reorganize itself by forming new neural connections throughout life.",
+    "A sovereign digital future belongs to innovators who build resilient tools that operate even without the cloud."
+];
+let typTarget = '', typStart = 0, typDone = false;
+function initTypingRound() {
+    typTarget = PASSAGES[Math.floor(Math.random() * PASSAGES.length)];
+    typStart = 0; typDone = false;
+    document.getElementById('typ-input').value = '';
+    document.getElementById('typ-result').textContent = '';
+    document.getElementById('typ-wpm').textContent = '0';
+    document.getElementById('typ-acc').textContent = '100%';
+    renderTyping('');
+}
+function renderTyping(val) {
+    let html = '';
+    for (let i = 0; i < typTarget.length; i++) {
+        const ch = typTarget[i].replace(/&/g,'&amp;').replace(/</g,'&lt;');
+        if (i < val.length) {
+            html += `<span class="${val[i] === typTarget[i] ? 'ch-ok' : 'ch-err'}">${ch}</span>`;
+        } else if (i === val.length) {
+            html += `<span class="ch-cur">${ch}</span>`;
+        } else html += ch;
+    }
+    document.getElementById('typ-display').innerHTML = html;
+}
+function onTypeInput(val) {
+    if (typDone) return;
+    if (!typStart && val.length > 0) typStart = performance.now();
+    renderTyping(val);
+    let errs = 0;
+    for (let i = 0; i < val.length; i++) if (val[i] !== typTarget[i]) errs++;
+    const acc = val.length ? Math.max(0, Math.round(((val.length - errs) / val.length) * 100)) : 100;
+    const mins = Math.max(0.01, (performance.now() - typStart) / 60000);
+    const wpm = typStart ? Math.round((val.length / 5) / mins) : 0;
+    document.getElementById('typ-wpm').textContent = wpm;
+    document.getElementById('typ-acc').textContent = acc + '%';
+    if (val.length >= typTarget.length) {
+        typDone = true;
+        const net = Math.max(0, Math.round(wpm * (acc / 100)));
+        document.getElementById('typ-result').textContent = `Completed! ${net} Net WPM (${acc}% accuracy)`;
+        beep(880, 0.2, 'triangle');
+        recordOfflineSession('typing', `Offline Typing: ${net} WPM`, `${net} WPM (${acc}%)`, net, Math.max(25, net));
+    }
+}
+
+// === 3. MATH SPRINT ===
+let mthTimer = null, mthSec = 60, mthScore = 0, mthAns = 0, mthActive = false;
+function startMathSprint() {
+    clearInterval(mthTimer); mthSec = 60; mthScore = 0; mthActive = true;
+    document.getElementById('mth-score').textContent = '0';
+    document.getElementById('mth-msg').textContent = '';
+    nextMathQ();
+    mthTimer = setInterval(() => {
+        mthSec--; document.getElementById('mth-time').textContent = mthSec;
+        if (mthSec <= 0) {
+            clearInterval(mthTimer); mthActive = false;
+            document.getElementById('mth-options').innerHTML = '';
+            document.getElementById('mth-question').textContent = 'Time Up! Final Score: ' + mthScore;
+            recordOfflineSession('math', `Offline Math Sprint: ${mthScore} Pts`, `${mthScore} Pts`, mthScore, Math.max(20, mthScore * 2));
+        }
+    }, 1000);
+}
+function nextMathQ() {
+    if (!mthActive) return;
+    const ops = ['+','-','×'];
+    const op = ops[Math.floor(Math.random() * 3)];
+    let a = Math.floor(Math.random() * 45) + 6, b = Math.floor(Math.random() * 25) + 4;
+    if (op === '-' && b > a) [a, b] = [b, a];
+    if (op === '×') { a = Math.floor(Math.random() * 16) + 3; b = Math.floor(Math.random() * 14) + 3; }
+    mthAns = op === '+' ? a + b : op === '-' ? a - b : a * b;
+    document.getElementById('mth-question').textContent = `${a} ${op} ${b} = ?`;
+    const opts = new Set([mthAns]);
+    while (opts.size < 4) opts.add(Math.max(1, mthAns + (Math.floor(Math.random() * 11) - 5)));
+    const arr = Array.from(opts).sort(() => Math.random() - 0.5);
+    const box = document.getElementById('mth-options'); box.innerHTML = '';
+    arr.forEach(v => {
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn';
+        btn.style.fontSize = '1.25rem'; btn.textContent = v;
+        btn.onclick = () => {
+            if (!mthActive) return;
+            if (v === mthAns) { mthScore += 5; beep(900, 0.06); document.getElementById('mth-msg').textContent = '✅ +5'; }
+            else { beep(220, 0.1, 'sawtooth'); document.getElementById('mth-msg').textContent = '❌ Answer: ' + mthAns; }
+            document.getElementById('mth-score').textContent = mthScore;
+            nextMathQ();
+        };
+        box.appendChild(btn);
+    });
+}
+
+// === 4. MEMORY & NEUROBEAT ===
+const MEM_FREQS = [261.63, 329.63, 392.00, 523.25];
+let memSeq = [], memStep = 0, memLock = true;
+function flashMem(i, cb) {
+    const p = document.getElementById('mpad-' + i);
+    p.classList.add('lit'); beep(MEM_FREQS[i], 0.35, 'triangle');
+    setTimeout(() => { p.classList.remove('lit'); if (cb) cb(); }, 380);
+}
+function startMemoryRound() {
+    memSeq = [Math.floor(Math.random()*4), Math.floor(Math.random()*4), Math.floor(Math.random()*4)];
+    playMemSeq();
+}
+function playMemSeq() {
+    memLock = true; memStep = 0;
+    document.getElementById('mem-span').textContent = memSeq.length;
+    document.getElementById('mem-status').textContent = '🎧 Watch & Listen...';
+    let i = 0;
+    function step() {
+        if (i < memSeq.length) flashMem(memSeq[i++], () => setTimeout(step, 150));
+        else { memLock = false; document.getElementById('mem-status').textContent = '👉 Your Turn!'; }
+    }
+    setTimeout(step, 400);
+}
+function tapMemPad(i) {
+    if (memLock) return;
+    flashMem(i);
+    if (i === memSeq[memStep]) {
+        memStep++;
+        if (memStep >= memSeq.length) {
+            document.getElementById('mem-status').textContent = '✨ Level Cleared! Adding next note...';
+            memSeq.push(Math.floor(Math.random() * 4));
+            setTimeout(playMemSeq, 850);
+        }
+    } else {
+        memLock = true; beep(180, 0.25, 'sawtooth');
+        const span = memSeq.length;
+        document.getElementById('mem-status').textContent = `Session ended at Span ${span}!`;
+        recordOfflineSession('neurobeat', `Offline Memory/Beat Span: ${span}`, `Span ${span}`, span * 10, span * 12);
+    }
+}
+
+// === 5. REACTION TEST ===
+let rctState = 'idle', rctTimer = null, rctT0 = 0, rctResults = [];
+function handleReactTap() {
+    const box = document.getElementById('rct-box');
+    if (rctState === 'idle') {
+        if (rctResults.length >= 5) rctResults = [];
+        rctState = 'wait'; box.className = 'react-zone wait'; box.textContent = 'Wait for GREEN...';
+        rctTimer = setTimeout(() => {
+            rctState = 'go'; box.className = 'react-zone go'; box.textContent = 'TAP NOW!'; rctT0 = performance.now();
+        }, 1100 + Math.random() * 2000);
+    } else if (rctState === 'wait') {
+        clearTimeout(rctTimer); rctState = 'idle'; box.className = 'react-zone'; box.textContent = 'Too soon! Tap to retry round.';
+    } else if (rctState === 'go') {
+        const ms = Math.round(performance.now() - rctT0);
+        rctResults.push(ms); rctState = 'idle'; box.className = 'react-zone';
+        beep(880, 0.08);
+        document.getElementById('rct-round').textContent = rctResults.length + '/5';
+        if (rctResults.length >= 5) {
+            const avg = Math.round(rctResults.reduce((a,b)=>a+b,0)/5);
+            const best = Math.min(...rctResults);
+            box.textContent = `Done! Best: ${best}ms • Avg: ${avg}ms (Tap to replay)`;
+            document.getElementById('rct-history').textContent = 'Trials: ' + rctResults.map(x=>x+'ms').join(' | ');
+            recordOfflineSession('reaction', `Offline Reflex: ${best}ms`, `${best}ms Best`, Math.max(10, 450 - best), 45);
+        } else {
+            box.textContent = `${ms}ms! Tap for Round ${rctResults.length + 1}/5`;
+        }
+    }
+}
+
+// === 6. NEUROFOCUS STROOP ===
+const FC = [{n:'RED',h:'#ef4444'},{n:'BLUE',h:'#38bdf8'},{n:'GREEN',h:'#10b981'},{n:'GOLD',h:'#fbbf24'}];
+let focCount = 0, focHits = 0, focAns = '', focActive = false;
+function startFocus() { focCount = 0; focHits = 0; focActive = true; document.getElementById('foc-hits').textContent = '0/10'; document.getElementById('foc-msg').textContent = ''; nextFocus(); }
+function nextFocus() {
+    if (focCount >= 10) {
+        focActive = false; document.getElementById('foc-word').textContent = `${focHits}/10`;
+        document.getElementById('foc-opts').innerHTML = '';
+        recordOfflineSession('neurofocus', `Offline Stroop Focus: ${focHits}/10`, `${focHits}/10`, focHits * 10, focHits * 12);
+        return;
+    }
+    const w = FC[Math.floor(Math.random()*4)], ink = FC.filter(x=>x.n!==w.n)[Math.floor(Math.random()*3)];
+    focAns = ink.n;
+    const el = document.getElementById('foc-word'); el.textContent = w.n; el.style.color = ink.h;
+    const box = document.getElementById('foc-opts'); box.innerHTML = '';
+    FC.forEach(c => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = c.n;
+        b.onclick = () => {
+            if (!focActive) return; focCount++;
+            if (c.n === focAns) { focHits++; beep(920, 0.05); document.getElementById('foc-msg').textContent = '✅ Crisp!'; }
+            else { beep(220, 0.1, 'sawtooth'); document.getElementById('foc-msg').textContent = '❌ Ink was ' + focAns; }
+            document.getElementById('foc-hits').textContent = `${focHits}/10`;
+            nextFocus();
+        };
+        box.appendChild(b);
+    });
+}
+
+// === 7. LOGIC & CIPHER ===
+let lgVars = { A: 0, B: 1, C: 0 };
+function newLogicPuzzle() {
+    lgVars = { A: 0, B: 1, C: 0 };
+    renderLogic();
+}
+function renderLogic() {
+    const out = ((lgVars.A ^ lgVars.B) & lgVars.C);
+    document.getElementById('log-stage').innerHTML = `<div style="color:var(--amber);font-weight:800;">Goal: Make OUTPUT = 1</div><div style="font-family:monospace;font-size:1.3rem;margin:10px 0;color:var(--primary);">(A XOR B) AND C</div><div style="font-size:1.2rem;font-weight:900;color:${out?'#10b981':'#94a3b8'};">OUTPUT = ${out}</div>`;
+    const ctrl = document.getElementById('log-controls'); ctrl.innerHTML = '';
+    ['A','B','C'].forEach(k => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (lgVars[k] ? 'btn-accent' : '');
+        b.textContent = `${k} = ${lgVars[k]}`;
+        b.onclick = () => { lgVars[k] = lgVars[k] ? 0 : 1; beep(660, 0.04); renderLogic(); };
+        ctrl.appendChild(b);
+    });
+    const chk = document.createElement('button'); chk.type = 'button'; chk.className = 'btn btn-primary'; chk.textContent = 'Verify Signal';
+    chk.onclick = () => {
+        if (((lgVars.A ^ lgVars.B) & lgVars.C) === 1) {
+            document.getElementById('log-feedback').textContent = '✅ Logic Signal High!';
+            beep(880, 0.16); recordOfflineSession('logic_gate', 'Offline LogicGate Clear', '1 (HIGH)', 100, 40);
+        } else { document.getElementById('log-feedback').textContent = '❌ Needs (A != B) AND C=1'; }
+    };
+    ctrl.appendChild(chk);
+}
+function newCipherPuzzle() {
+    const words = ['LUMINA','SPARK','LOGIC','CIPHER','VECTOR','PRISM'];
+    const target = words[Math.floor(Math.random()*words.length)];
+    const sh = Math.floor(Math.random()*6) + 2;
+    const enc = target.split('').map(c => String.fromCharCode(((c.charCodeAt(0)-65+sh)%26)+65)).join('');
+    document.getElementById('log-stage').innerHTML = `<div style="color:var(--amber);font-weight:800;">Caesar Shift +${sh}</div><div style="font-family:monospace;font-size:1.6rem;font-weight:900;color:#34d399;margin-top:8px;">${enc}</div>`;
+    const opts = [target, ...words.filter(w=>w!==target).slice(0,3)].sort(()=>Math.random()-0.5);
+    const ctrl = document.getElementById('log-controls'); ctrl.innerHTML = '';
+    opts.forEach(o => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = o;
+        b.onclick = () => {
+            if (o === target) {
+                document.getElementById('log-feedback').textContent = `✅ Decrypted ${enc} → ${target}!`;
+                beep(880, 0.16); recordOfflineSession('cipher_quest', `Offline Cipher: ${target}`, 'Decrypted', 100, 40);
+            } else { document.getElementById('log-feedback').textContent = `❌ Expected ${target} (shift -${sh})`; }
+        };
+        ctrl.appendChild(b);
+    });
+}
+
+// === 8. STUDY TOOLS (POMODORO, 432Hz, CALC, SCRATCHPAD) ===
+let pomSecs = 1500, pomHandle = null, droneOsc = null;
+function renderPom() {
+    const m = String(Math.floor(pomSecs / 60)).padStart(2, '0');
+    const s = String(pomSecs % 60).padStart(2, '0');
+    document.getElementById('pom-display').textContent = `${m}:${s}`;
+}
+function togglePomodoro() {
+    if (pomHandle) { clearInterval(pomHandle); pomHandle = null; document.getElementById('pom-btn').textContent = '▶ Resume'; return; }
+    document.getElementById('pom-btn').textContent = '⏸ Pause';
+    pomHandle = setInterval(() => {
+        if (pomSecs > 0) { pomSecs--; renderPom(); }
+        else { clearInterval(pomHandle); pomHandle = null; beep(523, 0.4); showToast('⏰ Focus session complete!'); }
+    }, 1000);
+}
+function resetPomodoro(mins) { clearInterval(pomHandle); pomHandle = null; pomSecs = mins * 60; document.getElementById('pom-btn').textContent = `▶ Start ${mins}m`; renderPom(); }
+function toggle432Hz() {
+    const btn = document.getElementById('drone-btn');
+    if (droneOsc) { try { droneOsc.stop(); droneOsc.disconnect(); } catch(e){} droneOsc = null; btn.textContent = '🎵 432Hz Off'; return; }
+    const c = audioCtx(); if (!c) return;
+    droneOsc = c.createOscillator(); const g = c.createGain();
+    droneOsc.type = 'sine'; droneOsc.frequency.value = 432; g.gain.value = 0.02;
+    droneOsc.connect(g); g.connect(c.destination); droneOsc.start();
+    btn.textContent = '🎵 432Hz On';
+}
+let calcExpr = '';
+function calcKey(k) {
+    if (k === 'C') calcExpr = ''; else calcExpr += k;
+    document.getElementById('calc-disp').value = calcExpr || '0';
+}
+function calcEval() {
+    try {
+        if (!/^[0-9+\-*/.() ]+$/.test(calcExpr)) throw new Error();
+        const res = Function('"use strict"; return (' + calcExpr + ')')();
+        calcExpr = String(Math.round(res * 100000) / 100000);
+        document.getElementById('calc-disp').value = calcExpr;
+    } catch (e) { document.getElementById('calc-disp').value = 'Err'; calcExpr = ''; }
+}
+function saveStudyNotes() { localStorage.setItem('lumina_offline_notes', document.getElementById('study-notes').value); }
+
+document.addEventListener('DOMContentLoaded', () => {
+    renderHUD(); updateConnBadge(); initDrawSwatches();
+    document.getElementById('study-notes').value = localStorage.getItem('lumina_offline_notes') || '';
+    if (window.LuminaAndroidBridge) document.getElementById('server-cfg-btn').style.display = 'inline-flex';
+});
+</script>
+</body>
+</html>
